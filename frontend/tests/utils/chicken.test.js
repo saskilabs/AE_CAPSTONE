@@ -5,8 +5,13 @@ import {
   getGeneralRemainingStock,
   getMenuRemainingStock,
   getRemainingPartStock,
+  hasDisallowedFishName,
+  isChickenFilletMenu,
   isGeneralStockMenu,
   isChickenMenu,
+  isDoriFishMenu,
+  normalizeMenuItem,
+  normalizeMenus,
   normalizeMenuStock,
   normalizeStockValue,
 } from '../../src/utils/chicken.js';
@@ -63,7 +68,7 @@ test('normalizeStockValue menolak nilai bukan bilangan bulat >= 0, normalizeMenu
   assert.equal(normalized.stokPahaAtas, 0);
 });
 
-test('describeOrderOptions merangkum pilihan kustomisasi dan aman untuk opsi kosong', () => {
+test('describeOrderOptions merangkum pilihan kustomisasi tanpa opsi nasi dicetak dan aman untuk opsi kosong', () => {
   assert.equal(describeOrderOptions(undefined), '');
   assert.equal(describeOrderOptions({}), '');
   assert.equal(
@@ -73,6 +78,74 @@ test('describeOrderOptions merangkum pilihan kustomisasi dan aman untuk opsi kos
       nasiDicetak: 'ya',
       jenisNasi: 'daun-jeruk',
     }),
-    'Ayam paha bawah • Tanpa timun • Nasi dicetak • Nasi daun jeruk'
+    'Ayam paha bawah • Tanpa timun • Nasi daun jeruk'
   );
+});
+
+test('normalizeMenus menghilangkan tahu dan menyelaraskan keterangan menu dengan namanya tanpa menimpa deskripsi kustom', () => {
+  const normalized = normalizeMenus([
+    {
+      id: 'm4',
+      name: 'Nasi Chicken Katsu',
+      category: 'Makanan',
+      description: 'Potongan tersedia: dada, paha atas, paha bawah, sayap. Ayam katsu',
+    },
+    {
+      id: 'm6',
+      name: 'Nasi Dori Katsu',
+      category: 'Makanan',
+      description: 'Ikan dori fillet (bukan ayam) - tidak memakai stok potongan ayam',
+    },
+    {
+      id: 'm7',
+      name: 'Tahu & Tempe Goreng (4 pcs)',
+      category: 'Tambahan',
+      description: 'Lauk pendamping hangat dengan bumbu ketumbar.',
+    },
+    {
+      id: 'm8',
+      name: 'Tahu Goreng',
+      category: 'Tambahan',
+      description: 'Tahu goreng hangat.',
+    },
+    {
+      id: 'm9',
+      name: 'Nasi Chicken Katsu',
+      category: 'Makanan',
+      description: 'Chicken katsu saus teriyaki spesial pemilik.',
+    },
+  ]);
+
+  assert.equal(normalized.length, 4);
+  assert.equal(normalized[0].description, 'Nasi hangat dengan chicken katsu goreng tepung.');
+  assert.equal(normalized[1].description, 'Nasi hangat dengan ikan dori fillet katsu (bukan ayam).');
+  assert.equal(normalized[2].name, 'Tempe Goreng (4 pcs)');
+  assert.equal(normalized[2].description, 'Tempe goreng hangat dengan bumbu ketumbar (4 pcs).');
+  assert.equal(normalized[3].description, 'Chicken katsu saus teriyaki spesial pemilik.');
+  assert.equal(
+    normalizeMenuItem({
+      name: 'Paket Geprek Komplit + Es Teh',
+      category: 'Paket',
+      description: 'Nasi Ayam Geprek, tahu tempe goreng, dan Es Teh Manis.',
+    }).description,
+    'Nasi Ayam Geprek, tempe goreng, dan Es Teh Manis.'
+  );
+});
+
+test('isDoriFishMenu, hasDisallowedFishName, dan isChickenFilletMenu hanya mengizinkan ikan dori untuk kategori ikan', () => {
+  assert.equal(isDoriFishMenu({ category: 'Makanan', name: 'Nasi Dori Katsu' }), true);
+  assert.equal(isDoriFishMenu({ category: 'Makanan', name: 'Ikan Dori Fillet' }), true);
+  assert.equal(isDoriFishMenu({ category: 'Makanan', name: 'Ikan Lele Goreng' }), false);
+  assert.equal(isDoriFishMenu({ category: 'Minuman', name: 'Es Dori' }), false);
+
+  assert.equal(hasDisallowedFishName('Nasi Dori Katsu'), false);
+  assert.equal(hasDisallowedFishName('Ikan Dori Sambal Matah'), false);
+  assert.equal(hasDisallowedFishName('Nasi Ayam Geprek'), false);
+  assert.equal(hasDisallowedFishName('Ikan Lele Goreng'), true);
+  assert.equal(hasDisallowedFishName('Nila Bakar'), true);
+  assert.equal(hasDisallowedFishName('Ikan Bakar Spesial'), true);
+  assert.equal(hasDisallowedFishName('Ikan Dori dan Nila'), true);
+
+  assert.equal(isChickenFilletMenu({ category: 'Makanan', name: 'Nasi Chicken Katsu' }), true);
+  assert.equal(isChickenFilletMenu({ category: 'Makanan', name: 'Nasi Ayam Geprek' }), false);
 });

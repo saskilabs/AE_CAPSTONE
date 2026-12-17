@@ -7,6 +7,7 @@ import DashboardPage from './pages/DashboardPage.jsx';
 import MenuManagementPage from './pages/MenuManagementPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
 import ReportsPage from './pages/ReportsPage.jsx';
+import StockManagementPage from './pages/StockManagementPage.jsx';
 
 export default function App() {
   const [session, setSession] = useState(() => authApi.getSession());
@@ -65,6 +66,7 @@ export default function App() {
         {adminTab === 'dashboard' && <DashboardPage />}
         {adminTab === 'orders' && <OrdersPage />}
         {adminTab === 'menus' && <MenuManagementPage />}
+        {adminTab === 'stocks' && <StockManagementPage />}
         {adminTab === 'reports' && <ReportsPage />}
       </AdminLayout>
     );

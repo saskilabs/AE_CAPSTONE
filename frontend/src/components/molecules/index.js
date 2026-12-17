@@ -2,6 +2,7 @@ export { default as EmptyState } from './EmptyState.jsx';
 export { default as FilterPillGroup } from './FilterPillGroup.jsx';
 export { default as FormField } from './FormField.jsx';
 export { default as LeaderboardRow } from './LeaderboardRow.jsx';
+export { default as LoadMoreFooter } from './LoadMoreFooter.jsx';
 export { default as MetricCard } from './MetricCard.jsx';
 export { default as ModalDialog } from './ModalDialog.jsx';
 export { default as OptionRadioGroup } from './OptionRadioGroup.jsx';

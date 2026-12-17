@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 
 let vite;
 let ReportsPage;
+let VISIBLE_TRANSACTIONS_PAGE_SIZE;
 
 const SAMPLE_ORDERS = [
   {
@@ -69,7 +70,7 @@ before(async () => {
     optimizeDeps: { noDiscovery: true },
     logLevel: 'silent',
   });
-  ({ default: ReportsPage } = await vite.ssrLoadModule('/src/pages/ReportsPage.jsx'));
+  ({ default: ReportsPage, VISIBLE_TRANSACTIONS_PAGE_SIZE } = await vite.ssrLoadModule('/src/pages/ReportsPage.jsx'));
 });
 
 after(async () => {
@@ -159,4 +160,28 @@ test('ReportsPage menyediakan input modal dan biaya operasional kontrak tempat',
   assert.ok(html.includes('Modal awal (Rp)'));
   assert.ok(html.includes('Biaya operasional / kontrak tempat per bulan (Rp)'));
   assert.ok(html.includes('value="1000000"'));
+});
+
+test('ReportsPage membatasi render awal tabel transaksi sambil tetap menghitung total penuh', () => {
+  const manyOrders = Array.from({ length: 60 }, (_, index) => ({
+    id: `ord-${index}`,
+    code: `PK-${3000 + index}`,
+    customerName: `Pembeli ${index}`,
+    status: 'Selesai',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    items: [{ menuId: 'm1', name: 'Nasi Ayam', price: 15000, qty: 1 }],
+    totalAmount: 15000,
+  }));
+
+  const html = renderToStaticMarkup(
+    React.createElement(ReportsPage, {
+      initialOrders: manyOrders,
+      initialFinanceData: SAMPLE_FINANCE_DATA,
+    })
+  );
+  const desktopTable = extractDivByClass(html, 'hidden md:block');
+  assert.equal((desktopTable.match(/<tr\b/g) || []).length, VISIBLE_TRANSACTIONS_PAGE_SIZE + 1);
+  assert.ok(html.includes(`Menampilkan ${VISIBLE_TRANSACTIONS_PAGE_SIZE} dari 60 transaksi`));
+  assert.ok(html.includes('Muat Lebih Banyak (35 tersisa)'));
+  assert.ok(html.includes('Rp900.000'));
 });

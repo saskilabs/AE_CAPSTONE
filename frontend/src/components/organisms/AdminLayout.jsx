@@ -4,6 +4,7 @@ import {
   FileSpreadsheet,
   LayoutDashboard,
   LogOut,
+  Package,
   Store,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'orders', label: 'Pesanan', icon: ClipboardList },
   { id: 'menus', label: 'Kelola Menu', icon: UtensilsCrossed },
+  { id: 'stocks', label: 'Manajemen Stok', icon: Package },
   { id: 'reports', label: 'Riwayat & Laporan', icon: FileSpreadsheet },
 ];
 
@@ -75,7 +77,7 @@ export default function AdminLayout({
 
         <nav
           aria-label="Navigasi Admin"
-          className="p-3 grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-col gap-1.5 lg:gap-1"
+          className="p-3 grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-col gap-1.5 lg:gap-1"
         >
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;

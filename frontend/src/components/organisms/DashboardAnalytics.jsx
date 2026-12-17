@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Ban, Clock3, ReceiptText, TrendingUp } from 'lucide-react';
-import Card from '../atoms/Card.jsx';
-import Button from '../atoms/Button.jsx';
+import { AlertBanner, Button, Card } from '../atoms/index.js';
 import { MetricCard } from '../molecules/index.js';
-import { formatRupiah, formatShortDate } from '../../utils/format.js';
+import { formatNumber, formatRupiah, formatShortDate } from '../../utils/format.js';
 
 const STATUS_COLORS = {
   Menunggu: 'bg-[#D99A45]',
@@ -19,7 +18,7 @@ function SnapshotBar({ label, value, max, detail = '', color = 'bg-[#C84B24]' })
       <div className="flex items-start justify-between gap-3 text-xs">
         <span className="min-w-0 break-words font-medium text-[#352C26]">{label}</span>
         <span className="shrink-0 text-right tabular-nums text-[#6B5E54]">
-          {detail || value.toLocaleString('id-ID')}
+          {detail || formatNumber(value)}
         </span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-[#F3EEE8]" role="presentation">
@@ -30,24 +29,34 @@ function SnapshotBar({ label, value, max, detail = '', color = 'bg-[#C84B24]' })
 }
 
 function AnalyticsSourceTabs({ activeTab, onChange }) {
+  const tabs = [
+    { id: 'live', label: 'Analitik Transaksi Live' },
+    { id: 'dataset', label: 'Analitik Data Science' },
+  ];
+
   return (
-    <div role="tablist" aria-label="Sumber analitik" className="flex flex-wrap gap-2">
-      <Button
-        role="tab"
-        aria-selected={activeTab === 'live'}
-        variant={activeTab === 'live' ? 'pill-active' : 'pill'}
-        onClick={() => onChange('live')}
-      >
-        Analitik Transaksi Live
-      </Button>
-      <Button
-        role="tab"
-        aria-selected={activeTab === 'dataset'}
-        variant={activeTab === 'dataset' ? 'pill-active' : 'pill'}
-        onClick={() => onChange('dataset')}
-      >
-        Analitik Data Science
-      </Button>
+    <div className="border-b border-[#E7DFD3]">
+      <div role="tablist" aria-label="Sumber analitik" className="flex flex-wrap gap-4 sm:gap-6">
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => onChange(tab.id)}
+              className={`min-h-[44px] -mb-px px-1 py-2.5 text-xs sm:text-sm border-b-2 cursor-pointer motion-reduce:transition-none transition-colors focus-visible:ring-2 focus-visible:ring-[#C84B24] focus-visible:ring-offset-1 rounded-t-lg ${
+                isActive
+                  ? 'border-[#C84B24] text-[#A93B19] font-bold'
+                  : 'border-transparent text-[#6B5E54] hover:text-[#1F1915] hover:border-[#D5C9B8] font-medium'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -58,10 +67,12 @@ function DataScienceSnapshot({ data, loading, error, onRetry, salesForecast, loa
   }
   if (!data) {
     return (
-      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4">
-        <p className="text-sm text-red-900">{error || 'Analitik Data Science gagal dimuat.'}</p>
-        <Button className="mt-3" onClick={onRetry}>Coba Lagi</Button>
-      </div>
+      <AlertBanner size="sm">
+        <p>{error || 'Analitik Data Science gagal dimuat.'}</p>
+        <Button variant="primary" size="sm" className="mt-3" onClick={onRetry}>
+          Coba Lagi
+        </Button>
+      </AlertBanner>
     );
   }
 
@@ -120,10 +131,12 @@ function DataScienceSnapshot({ data, loading, error, onRetry, salesForecast, loa
           <p className="mt-3 text-xs text-[#6B5E54]">{salesForecast.disclaimer}</p>
         </Card>
       ) : salesForecastError ? (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4">
-          <p className="text-sm text-red-900">{salesForecastError}</p>
-          <Button className="mt-3" onClick={onRetrySalesForecast}>Coba Lagi</Button>
-        </div>
+        <AlertBanner size="sm">
+          <p>{salesForecastError}</p>
+          <Button variant="primary" size="sm" className="mt-3" onClick={onRetrySalesForecast}>
+            Coba Lagi
+          </Button>
+        </AlertBanner>
       ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -131,19 +144,19 @@ function DataScienceSnapshot({ data, loading, error, onRetry, salesForecast, loa
           icon={TrendingUp}
           label="Penjualan Dibayar"
           value={formatRupiah(metrics.revenue)}
-          sub={`${metrics.totalItems.toLocaleString('id-ID')} item terjual`}
+          sub={`${formatNumber(metrics.totalItems)} item terjual`}
           accent="text-[#C84B24]"
         />
         <MetricCard
           icon={ReceiptText}
           label="Total Pesanan"
-          value={metrics.totalOrders.toLocaleString('id-ID')}
-          sub={`${(metrics.totalOrders - metrics.cancelledOrders).toLocaleString('id-ID')} pesanan selain batal`}
+          value={formatNumber(metrics.totalOrders)}
+          sub={`${formatNumber(metrics.totalOrders - metrics.cancelledOrders)} pesanan selain batal`}
         />
         <MetricCard
           icon={Ban}
           label="Pesanan Dibatalkan"
-          value={metrics.cancelledOrders.toLocaleString('id-ID')}
+          value={formatNumber(metrics.cancelledOrders)}
           sub={`${metrics.totalOrders ? ((metrics.cancelledOrders / metrics.totalOrders) * 100).toFixed(1) : '0.0'}% dari seluruh pesanan`}
         />
         <MetricCard
@@ -196,7 +209,7 @@ function DataScienceSnapshot({ data, loading, error, onRetry, salesForecast, loa
 
         <Card as="section" padding="md" className="xl:col-span-5">
           <h3 className="text-sm font-bold text-[#1F1915]">Distribusi Status Pesanan</h3>
-          <p className="mb-4 mt-1 text-xs text-[#6B5E54]">{totalStatusOrders.toLocaleString('id-ID')} pesanan tersinkron.</p>
+          <p className="mb-4 mt-1 text-xs text-[#6B5E54]">{formatNumber(totalStatusOrders)} pesanan tersinkron.</p>
           <div className="flex h-3 overflow-hidden rounded-full bg-[#F3EEE8]" aria-label="Distribusi status pesanan">
             {statuses.map((item) => (
               <div
@@ -215,7 +228,7 @@ function DataScienceSnapshot({ data, loading, error, onRetry, salesForecast, loa
                   {item.status}
                 </span>
                 <span className="tabular-nums text-[#6B5E54]">
-                  {item.orders.toLocaleString('id-ID')} ({totalStatusOrders ? ((item.orders / totalStatusOrders) * 100).toFixed(1) : '0.0'}%)
+                  {formatNumber(item.orders)} ({totalStatusOrders ? ((item.orders / totalStatusOrders) * 100).toFixed(1) : '0.0'}%)
                 </span>
               </li>
             ))}
@@ -235,7 +248,7 @@ function DataScienceSnapshot({ data, loading, error, onRetry, salesForecast, loa
                     <span className="mr-2 text-[#A93B19]">{index + 1}.</span>{menu.name}
                   </span>
                   <span className="shrink-0 text-right text-xs text-[#6B5E54]">
-                    {menu.qty.toLocaleString('id-ID')} item<br />{formatRupiah(menu.revenue)}
+                    {formatNumber(menu.qty)} item<br />{formatRupiah(menu.revenue)}
                   </span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-[#F3EEE8]">
@@ -256,7 +269,7 @@ function DataScienceSnapshot({ data, loading, error, onRetry, salesForecast, loa
                   label={`${String(hour.hour).padStart(2, '0')}:00`}
                   value={hour.orders}
                   max={maxHourlyOrders}
-                  detail={`${hour.orders.toLocaleString('id-ID')} pesanan`}
+                  detail={`${formatNumber(hour.orders)} pesanan`}
                   color="bg-[#2D6A4F]"
                 />
               </li>
@@ -279,7 +292,7 @@ function DataScienceSnapshot({ data, loading, error, onRetry, salesForecast, loa
                       label={item.label.replaceAll('-', ' ')}
                       value={item.qty}
                       max={max}
-                      detail={`${item.qty.toLocaleString('id-ID')} (${total ? ((item.qty / total) * 100).toFixed(1) : '0.0'}%)`}
+                      detail={`${formatNumber(item.qty)} (${total ? ((item.qty / total) * 100).toFixed(1) : '0.0'}%)`}
                       color="bg-[#D99A45]"
                     />
                   </li>
@@ -315,192 +328,167 @@ export default function DashboardAnalytics({
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
 
-  if (loading) {
-    return (
-      <div className="space-y-5">
-        <AnalyticsSourceTabs activeTab={activeTab} onChange={setActiveTab} />
-        {activeTab === 'dataset'
-          ? <DataScienceSnapshot
-              data={dataScienceData}
-              loading={loadingDataScience}
-              error={dataScienceError}
-              onRetry={onRetryDataScience}
-              salesForecast={salesForecast}
-              loadingSalesForecast={loadingSalesForecast}
-              salesForecastError={salesForecastError}
-              onRetrySalesForecast={onRetrySalesForecast}
-              onRunSalesForecast={onRunSalesForecast}
-            />
-          : <p role="status" className="text-sm text-[#6B5E54]">Memuat analisis penjualan...</p>}
-      </div>
-    );
-  }
+  function renderBody() {
+    if (activeTab === 'dataset') {
+      return (
+        <DataScienceSnapshot
+          data={dataScienceData}
+          loading={loadingDataScience}
+          error={dataScienceError}
+          onRetry={onRetryDataScience}
+          salesForecast={salesForecast}
+          loadingSalesForecast={loadingSalesForecast}
+          salesForecastError={salesForecastError}
+          onRetrySalesForecast={onRetrySalesForecast}
+          onRunSalesForecast={onRunSalesForecast}
+        />
+      );
+    }
 
-  if (!data) {
+    if (loading) {
+      return <p role="status" className="text-sm text-[#6B5E54]">Memuat analisis penjualan...</p>;
+    }
+
+    if (!data) {
+      return (
+        <AlertBanner size="sm">
+          <p>{error || 'Analisis penjualan gagal dimuat.'}</p>
+          <Button variant="primary" size="sm" className="mt-3" onClick={onRetry}>
+            Coba Lagi
+          </Button>
+        </AlertBanner>
+      );
+    }
+
+    const { metrics, dailyRevenue, topMenus, insights, period } = data;
+    const maxDailyRevenue = Math.max(...dailyRevenue.map((day) => day.revenue), 1);
+
     return (
-      <div className="space-y-5">
-        <AnalyticsSourceTabs activeTab={activeTab} onChange={setActiveTab} />
-        {activeTab === 'dataset' ? (
-          <DataScienceSnapshot
-            data={dataScienceData}
-            loading={loadingDataScience}
-            error={dataScienceError}
-            onRetry={onRetryDataScience}
-            salesForecast={salesForecast}
-            loadingSalesForecast={loadingSalesForecast}
-            salesForecastError={salesForecastError}
-            onRetrySalesForecast={onRetrySalesForecast}
-            onRunSalesForecast={onRunSalesForecast}
+      <>
+        <div>
+          <h2 className="text-base font-bold text-[#1F1915]">Dashboard Analitik</h2>
+          <p className="mt-1 text-xs text-[#6B5E54]">
+            Analisis transaksi 7 hari terakhir ({formatShortDate(period.startDate)} - {formatShortDate(period.endDate)}). Pesanan dibatalkan tidak dihitung sebagai pendapatan.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard
+            icon={TrendingUp}
+            label="Pendapatan Bersih"
+            value={formatRupiah(metrics.netRevenue)}
+            sub={`${metrics.validTransactions} transaksi valid`}
+            accent="text-[#C84B24]"
           />
-        ) : (
-          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4">
-            <p className="text-sm text-red-900">{error || 'Analisis penjualan gagal dimuat.'}</p>
-            <Button className="mt-3" onClick={onRetry}>Coba Lagi</Button>
-          </div>
-        )}
-      </div>
+          <MetricCard
+            icon={ReceiptText}
+            label="Rata-rata Nilai Transaksi"
+            value={formatRupiah(metrics.averageOrderValue)}
+            sub="Per transaksi valid"
+          />
+          <MetricCard
+            icon={Ban}
+            label="Tingkat Pembatalan"
+            value={`${metrics.cancellationRate}%`}
+            sub={`${metrics.cancelledTransactions} dari ${metrics.totalTransactions} pesanan`}
+          />
+          <MetricCard
+            icon={Clock3}
+            label="Jam Pesanan Teramai"
+            value={metrics.peakHour || 'Belum ada data'}
+            sub={metrics.peakHour ? `${metrics.peakHourOrders} pesanan valid` : 'Berdasarkan jumlah pesanan valid'}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <Card as="section" padding="md" className="lg:col-span-6">
+            <h3 className="text-sm font-bold text-[#1F1915]">Pendapatan Menurut Hari</h3>
+            <p className="mb-4 mt-1 text-xs text-[#6B5E54]">Akumulasi pendapatan dari pesanan valid setiap hari.</p>
+            <div className="grid h-44 grid-cols-7 items-end gap-1.5 pt-4 sm:gap-3" role="list" aria-label="Pendapatan harian selama 7 hari">
+              {dailyRevenue.map((day) => {
+                const height = day.revenue > 0
+                  ? Math.max(Math.round((day.revenue / maxDailyRevenue) * 100), 8)
+                  : 2;
+                const label = day.revenue > 0 ? `${Math.round(day.revenue / 1000)}rb` : '0';
+                return (
+                  <div key={day.date} role="listitem" className="flex h-full min-w-0 flex-col items-center justify-end gap-1">
+                    <span className="text-[10px] font-medium text-[#6B5E54]">{label}</span>
+                    <div
+                      className="w-full max-w-9 rounded-t bg-[#C84B24] motion-reduce:transition-none"
+                      style={{ height: `${height}%` }}
+                      title={`${formatShortDate(day.date)}: ${formatRupiah(day.revenue)}`}
+                    />
+                    <span className="text-[10px] text-[#6B5E54]">{formatShortDate(day.date)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+
+          <Card as="section" padding="md" className="lg:col-span-6">
+            <h3 className="text-sm font-bold text-[#1F1915]">Menu Penyumbang Pendapatan</h3>
+            <p className="mb-4 mt-1 text-xs text-[#6B5E54]">Diurutkan berdasarkan pendapatan dari menu yang terjual.</p>
+            {topMenus.length ? (
+              <ol className="space-y-3">
+                {topMenus.map((menu, index) => (
+                  <li key={menu.name} className="flex min-w-0 items-start gap-3">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#FAF1EA] text-xs font-bold text-[#A93B19]">
+                      {index + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <span className="break-words text-sm font-semibold text-[#1F1915]">{menu.name}</span>
+                        <span className="shrink-0 text-sm font-bold tabular-nums text-[#1F1915]">{formatRupiah(menu.revenue)}</span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-[#6B5E54]">{menu.qty} porsi</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-sm text-[#6B5E54]">Belum ada data penjualan.</p>
+            )}
+          </Card>
+        </div>
+
+        <Card as="section" padding="md">
+          <h3 className="mb-3 text-sm font-bold text-[#1F1915]">AI Insight Penjualan</h3>
+          <ul className="space-y-2">
+            {insights.map((insight) => (
+              <li key={insight} className="text-sm leading-relaxed text-[#352C26]">{insight}</li>
+            ))}
+          </ul>
+        </Card>
+
+        <Card as="section" padding="md">
+          <h3 className="mb-3 text-sm font-bold text-[#1F1915]">Definisi KPI</h3>
+          <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-xs sm:grid-cols-2">
+            <div>
+              <dt className="font-semibold text-[#1F1915]">Pendapatan bersih</dt>
+              <dd className="mt-0.5 text-[#6B5E54]">Jumlah nilai pesanan selain yang berstatus dibatalkan.</dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-[#1F1915]">Rata-rata nilai transaksi</dt>
+              <dd className="mt-0.5 text-[#6B5E54]">Pendapatan bersih dibagi jumlah transaksi valid.</dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-[#1F1915]">Tingkat pembatalan</dt>
+              <dd className="mt-0.5 text-[#6B5E54]">Jumlah pesanan batal dibagi seluruh pesanan, dikali 100%.</dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-[#1F1915]">Jam pesanan teramai</dt>
+              <dd className="mt-0.5 text-[#6B5E54]">Jam WIB dengan jumlah pesanan valid terbanyak dalam periode.</dd>
+            </div>
+          </dl>
+        </Card>
+      </>
     );
   }
-
-  if (activeTab === 'dataset') return (
-    <div className="space-y-5">
-      <AnalyticsSourceTabs activeTab={activeTab} onChange={setActiveTab} />
-      <DataScienceSnapshot
-        data={dataScienceData}
-        loading={loadingDataScience}
-        error={dataScienceError}
-        onRetry={onRetryDataScience}
-        salesForecast={salesForecast}
-        loadingSalesForecast={loadingSalesForecast}
-        salesForecastError={salesForecastError}
-        onRetrySalesForecast={onRetrySalesForecast}
-        onRunSalesForecast={onRunSalesForecast}
-      />
-    </div>
-  );
-
-  const { metrics, dailyRevenue, topMenus, insights, period } = data;
-  const maxDailyRevenue = Math.max(...dailyRevenue.map((day) => day.revenue), 1);
 
   return (
     <div className="space-y-5">
       <AnalyticsSourceTabs activeTab={activeTab} onChange={setActiveTab} />
-      <div>
-        <h2 className="text-base font-bold text-[#1F1915]">Dashboard Analitik</h2>
-        <p className="mt-1 text-xs text-[#6B5E54]">
-          Analisis transaksi 7 hari terakhir ({formatShortDate(period.startDate)} - {formatShortDate(period.endDate)}). Pesanan dibatalkan tidak dihitung sebagai pendapatan.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard
-          icon={TrendingUp}
-          label="Pendapatan Bersih"
-          value={formatRupiah(metrics.netRevenue)}
-          sub={`${metrics.validTransactions} transaksi valid`}
-          accent="text-[#C84B24]"
-        />
-        <MetricCard
-          icon={ReceiptText}
-          label="Rata-rata Nilai Transaksi"
-          value={formatRupiah(metrics.averageOrderValue)}
-          sub="Per transaksi valid"
-        />
-        <MetricCard
-          icon={Ban}
-          label="Tingkat Pembatalan"
-          value={`${metrics.cancellationRate}%`}
-          sub={`${metrics.cancelledTransactions} dari ${metrics.totalTransactions} pesanan`}
-        />
-        <MetricCard
-          icon={Clock3}
-          label="Jam Pesanan Teramai"
-          value={metrics.peakHour || 'Belum ada data'}
-          sub={metrics.peakHour ? `${metrics.peakHourOrders} pesanan valid` : 'Berdasarkan jumlah pesanan valid'}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <Card as="section" padding="md" className="lg:col-span-6">
-          <h3 className="text-sm font-bold text-[#1F1915]">Pendapatan Menurut Hari</h3>
-          <p className="mb-4 mt-1 text-xs text-[#6B5E54]">Akumulasi pendapatan dari pesanan valid setiap hari.</p>
-          <div className="grid h-44 grid-cols-7 items-end gap-1.5 pt-4 sm:gap-3" role="list" aria-label="Pendapatan harian selama 7 hari">
-            {dailyRevenue.map((day) => {
-              const height = day.revenue > 0
-                ? Math.max(Math.round((day.revenue / maxDailyRevenue) * 100), 8)
-                : 2;
-              const label = day.revenue > 0 ? `${Math.round(day.revenue / 1000)}rb` : '0';
-              return (
-                <div key={day.date} role="listitem" className="flex h-full min-w-0 flex-col items-center justify-end gap-1">
-                  <span className="text-[10px] font-medium text-[#6B5E54]">{label}</span>
-                  <div
-                    className="w-full max-w-9 rounded-t bg-[#C84B24] motion-reduce:transition-none"
-                    style={{ height: `${height}%` }}
-                    title={`${formatShortDate(day.date)}: ${formatRupiah(day.revenue)}`}
-                  />
-                  <span className="text-[10px] text-[#6B5E54]">{formatShortDate(day.date)}</span>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-
-        <Card as="section" padding="md" className="lg:col-span-6">
-          <h3 className="text-sm font-bold text-[#1F1915]">Menu Penyumbang Pendapatan</h3>
-          <p className="mb-4 mt-1 text-xs text-[#6B5E54]">Diurutkan berdasarkan pendapatan dari menu yang terjual.</p>
-          {topMenus.length ? (
-            <ol className="space-y-3">
-              {topMenus.map((menu, index) => (
-                <li key={menu.name} className="flex min-w-0 items-start gap-3">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#FAF1EA] text-xs font-bold text-[#A93B19]">
-                    {index + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                      <span className="break-words text-sm font-semibold text-[#1F1915]">{menu.name}</span>
-                      <span className="shrink-0 text-sm font-bold tabular-nums text-[#1F1915]">{formatRupiah(menu.revenue)}</span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-[#6B5E54]">{menu.qty} porsi</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="text-sm text-[#6B5E54]">Belum ada data penjualan.</p>
-          )}
-        </Card>
-      </div>
-
-      <Card as="section" padding="md">
-        <h3 className="mb-3 text-sm font-bold text-[#1F1915]">AI Insight Penjualan</h3>
-        <ul className="space-y-2">
-          {insights.map((insight) => (
-            <li key={insight} className="text-sm leading-relaxed text-[#352C26]">{insight}</li>
-          ))}
-        </ul>
-      </Card>
-
-      <Card as="section" padding="md">
-        <h3 className="mb-3 text-sm font-bold text-[#1F1915]">Definisi KPI</h3>
-        <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-xs sm:grid-cols-2">
-          <div>
-            <dt className="font-semibold text-[#1F1915]">Pendapatan bersih</dt>
-            <dd className="mt-0.5 text-[#6B5E54]">Jumlah nilai pesanan selain yang berstatus dibatalkan.</dd>
-          </div>
-          <div>
-            <dt className="font-semibold text-[#1F1915]">Rata-rata nilai transaksi</dt>
-            <dd className="mt-0.5 text-[#6B5E54]">Pendapatan bersih dibagi jumlah transaksi valid.</dd>
-          </div>
-          <div>
-            <dt className="font-semibold text-[#1F1915]">Tingkat pembatalan</dt>
-            <dd className="mt-0.5 text-[#6B5E54]">Jumlah pesanan batal dibagi seluruh pesanan, dikali 100%.</dd>
-          </div>
-          <div>
-            <dt className="font-semibold text-[#1F1915]">Jam pesanan teramai</dt>
-            <dd className="mt-0.5 text-[#6B5E54]">Jam WIB dengan jumlah pesanan valid terbanyak dalam periode.</dd>
-          </div>
-        </dl>
-      </Card>
+      {renderBody()}
     </div>
   );
 }

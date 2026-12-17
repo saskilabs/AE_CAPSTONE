@@ -8,6 +8,8 @@ let vite;
 let CustomerOrderPage;
 let subscribeMediaQuery;
 let submitCustomerOrder;
+let isTrackerVisible;
+let getNextTrackerToggleState;
 
 before(async () => {
   vite = await createServer({
@@ -15,8 +17,13 @@ before(async () => {
     optimizeDeps: { noDiscovery: true },
     logLevel: 'silent',
   });
-  ({ default: CustomerOrderPage, subscribeMediaQuery, submitCustomerOrder } =
-    await vite.ssrLoadModule('/src/pages/CustomerOrderPage.jsx'));
+  ({
+    default: CustomerOrderPage,
+    subscribeMediaQuery,
+    submitCustomerOrder,
+    isTrackerVisible,
+    getNextTrackerToggleState,
+  } = await vite.ssrLoadModule('/src/pages/CustomerOrderPage.jsx'));
 });
 
 after(async () => {
@@ -66,6 +73,10 @@ test('CustomerOrderPage SSR fallback merender bar mengambang dan desktop matchMe
   assert.ok(desktopHtml.includes('Keranjang masih kosong'));
   assert.equal(desktopHtml.includes('Buka Ringkasan'), false);
   assert.equal(desktopHtml.includes('Lihat Pesanan'), false);
+  assert.ok(mobileHtml.includes('Lacak Pesanan'));
+  assert.ok(mobileHtml.includes('aria-expanded="false"'));
+  assert.equal(mobileHtml.includes('Lacak Status Pesanan'), false);
+  assert.equal(mobileHtml.includes('Pesanan Berhasil Dikirim!'), false);
 });
 
 test('subscribeMediaQuery memperbarui status saat media query berubah dan melepas listener saat cleanup', () => {
@@ -102,6 +113,7 @@ test('subscribeMediaQuery memperbarui status saat media query berubah dan melepa
 test('submitCustomerOrder menutup sheet dan mereset keranjang saat orderApi.create berhasil, serta menjaga sheet tetap terbuka saat gagal', async () => {
   const sheetStates = [];
   const submittingStates = [];
+  const trackerStates = [];
   let lastOrder = null;
   let cart = { m1: 2 };
   let customerName = 'Budi';
@@ -124,6 +136,7 @@ test('submitCustomerOrder menutup sheet dan mereset keranjang saat orderApi.crea
     setLastOrder: (v) => {
       lastOrder = v;
     },
+    setShowTracker: (v) => trackerStates.push(v),
     setCart: (v) => {
       cart = v;
     },
@@ -139,12 +152,14 @@ test('submitCustomerOrder menutup sheet dan mereset keranjang saat orderApi.crea
   assert.equal(error, '');
   assert.deepEqual(submittingStates, [true, false]);
   assert.deepEqual(sheetStates, [false]);
+  assert.deepEqual(trackerStates, [false]);
   assert.equal(lastOrder?.code, 'PK-1001');
   assert.deepEqual(cart, {});
   assert.equal(customerName, '');
   assert.equal(notes, '');
 
   const failSheetStates = [];
+  const failTrackerStates = [];
   let failError = '';
   await submitCustomerOrder({
     createOrder: async () => {
@@ -160,6 +175,7 @@ test('submitCustomerOrder menutup sheet dan mereset keranjang saat orderApi.crea
     setLastOrder: () => {
       assert.fail('setLastOrder should not run on error');
     },
+    setShowTracker: (v) => failTrackerStates.push(v),
     setCart: () => {
       assert.fail('setCart should not run on error');
     },
@@ -170,4 +186,31 @@ test('submitCustomerOrder menutup sheet dan mereset keranjang saat orderApi.crea
 
   assert.equal(failError, 'Nama pemesan wajib diisi.');
   assert.deepEqual(failSheetStates, []);
+  assert.deepEqual(failTrackerStates, []);
+});
+
+test('tampilan kondisional menyembunyikan lacak pesanan saat banner berhasil aktif dan membukanya lewat tombol navbar', () => {
+  const createdOrder = { id: 'ord-2', code: 'PK-1002', totalAmount: 45000 };
+
+  assert.equal(isTrackerVisible({ showTracker: false, lastOrder: null }), false);
+  assert.equal(isTrackerVisible({ showTracker: true, lastOrder: null }), true);
+  assert.equal(isTrackerVisible({ showTracker: true, lastOrder: createdOrder }), false);
+  assert.equal(isTrackerVisible({ showTracker: false, lastOrder: createdOrder }), false);
+
+  assert.deepEqual(
+    getNextTrackerToggleState({ showTracker: false, lastOrder: null }),
+    { showTracker: true, lastOrder: null }
+  );
+  assert.deepEqual(
+    getNextTrackerToggleState({ showTracker: true, lastOrder: null }),
+    { showTracker: false, lastOrder: null }
+  );
+  assert.deepEqual(
+    getNextTrackerToggleState({ showTracker: false, lastOrder: createdOrder }),
+    { showTracker: true, lastOrder: null }
+  );
+  assert.deepEqual(
+    getNextTrackerToggleState({ showTracker: true, lastOrder: createdOrder }),
+    { showTracker: true, lastOrder: null }
+  );
 });

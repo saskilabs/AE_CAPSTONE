@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 
 let vite;
 let OrdersPage;
+let VISIBLE_ORDERS_PAGE_SIZE;
 
 const SAMPLE_MENUS = [
   {
@@ -53,7 +54,7 @@ before(async () => {
     optimizeDeps: { noDiscovery: true },
     logLevel: 'silent',
   });
-  ({ default: OrdersPage } = await vite.ssrLoadModule('/src/pages/OrdersPage.jsx'));
+  ({ default: OrdersPage, VISIBLE_ORDERS_PAGE_SIZE } = await vite.ssrLoadModule('/src/pages/OrdersPage.jsx'));
 });
 
 after(async () => {
@@ -141,5 +142,41 @@ test('OrdersPage modal kasir merender dialog aksesibel, max-h-[90dvh], label ter
   assert.equal(html.includes('focus-visible:ring-[#C84B24]/30'), false);
   assert.ok(html.includes('focus-visible:ring-2'));
   assert.ok(html.includes('focus-visible:ring-[#C84B24]'));
+  assert.ok(html.includes('sm:grid-cols-[minmax(0,1fr)_12.5rem_auto]'));
+  assert.ok(html.includes('hidden sm:block'));
   assertAllSvgsHidden(html);
+
+  const emptyModalHtml = renderToStaticMarkup(
+    React.createElement(OrdersPage, {
+      initialOrders: SAMPLE_ORDERS,
+      initialMenus: [],
+      initialModalOpen: true,
+    })
+  );
+  assert.ok(emptyModalHtml.includes('Belum ada menu tersedia saat ini.'));
+});
+
+test('OrdersPage menampilkan indikator loading saat belum ada cache dan membatasi render awal menjadi maksimal 20 kartu', () => {
+  const loadingHtml = renderToStaticMarkup(React.createElement(OrdersPage));
+  assert.ok(loadingHtml.includes('Memuat daftar pesanan...'));
+  assert.ok(loadingHtml.includes('role="status"'));
+  assert.equal(loadingHtml.includes('Belum ada pesanan dengan status ini.'), false);
+
+  const manyOrders = Array.from({ length: 65 }, (_, index) => ({
+    id: `ord-${index}`,
+    code: `PK-${2000 + index}`,
+    customerName: `Pelanggan ${index}`,
+    status: 'Selesai',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    items: [{ menuId: 'm1', name: 'Nasi Ayam Geprek Sambal Bawang', qty: 1, subtotal: 15000 }],
+    totalAmount: 15000,
+    notes: '',
+  }));
+
+  const html = renderToStaticMarkup(
+    React.createElement(OrdersPage, { initialOrders: manyOrders, initialMenus: SAMPLE_MENUS })
+  );
+  assert.equal((html.match(/<article\b/g) || []).length, VISIBLE_ORDERS_PAGE_SIZE);
+  assert.ok(html.includes(`Menampilkan ${VISIBLE_ORDERS_PAGE_SIZE} dari 65 pesanan`));
+  assert.ok(html.includes('Muat Lebih Banyak (45 tersisa)'));
 });

@@ -43,7 +43,7 @@ after(async () => {
   await vite?.close();
 });
 
-test('AdminLayout merender 4 tab navigasi dalam grid responsif 2/4 kolom tanpa overflow-x-auto dan semua tombol min-h-[44px]', () => {
+test('AdminLayout merender 5 tab navigasi dalam grid responsif 2/3 kolom tanpa overflow-x-auto dan semua tombol min-h-[44px]', () => {
   const tree = AdminLayout({
     activeTab: 'orders',
     onSelectTab: () => {},
@@ -58,7 +58,7 @@ test('AdminLayout merender 4 tab navigasi dalam grid responsif 2/4 kolom tanpa o
   const navClass = navs[0].props.className || '';
   assert.ok(navClass.includes('grid'));
   assert.ok(navClass.includes('grid-cols-2'));
-  assert.ok(navClass.includes('sm:grid-cols-4'));
+  assert.ok(navClass.includes('sm:grid-cols-3'));
   assert.ok(navClass.includes('lg:flex'));
   assert.ok(navClass.includes('lg:flex-col'));
   assert.equal(navClass.includes('overflow-x-auto'), false);
@@ -66,7 +66,7 @@ test('AdminLayout merender 4 tab navigasi dalam grid responsif 2/4 kolom tanpa o
   const navButtons = findElements(navs[0], (n) => n.type === 'button');
   assert.deepEqual(
     navButtons.map((btn) => getText(btn)),
-    ['Dashboard', 'Pesanan', 'Kelola Menu', 'Riwayat & Laporan']
+    ['Dashboard', 'Pesanan', 'Kelola Menu', 'Manajemen Stok', 'Riwayat & Laporan']
   );
 
   for (const btn of navButtons) {
@@ -79,6 +79,7 @@ test('AdminLayout merender 4 tab navigasi dalam grid responsif 2/4 kolom tanpa o
   assert.equal(navButtons[1].props['aria-current'], 'page');
   assert.equal(navButtons[2].props['aria-current'], undefined);
   assert.equal(navButtons[3].props['aria-current'], undefined);
+  assert.equal(navButtons[4].props['aria-current'], undefined);
 });
 
 test('AdminLayout menyediakan tombol Lihat Tampilan Pembeli dan Keluar pada bar < lg dengan target sentuh 44px', () => {
@@ -155,7 +156,8 @@ test('AdminLayout merender sidebar footer lg+, children di main, dan memicu call
   const navButtons = findElements(findElements(tree, (n) => n.type === 'nav')[0], (n) => n.type === 'button');
   navButtons[0].props.onClick();
   navButtons[3].props.onClick();
-  assert.deepEqual(selectedTabs, ['dashboard', 'reports']);
+  navButtons[4].props.onClick();
+  assert.deepEqual(selectedTabs, ['dashboard', 'stocks', 'reports']);
 
   const storefrontButtons = findElements(
     tree,

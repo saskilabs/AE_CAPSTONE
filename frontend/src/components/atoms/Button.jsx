@@ -31,6 +31,12 @@ const VARIANT_CLASSES = {
     'rounded-xl bg-[#C84B24] text-white active:bg-[#A93B19] font-semibold',
   'nav-idle':
     'rounded-xl text-[#6B5E54] hover:text-[#1F1915] hover:bg-[#FAF7F2] active:bg-[#F3ECE1] font-semibold',
+  'tab-active':
+    'rounded-lg bg-white border border-[#C84B24] text-[#C84B24] font-bold',
+  'tab-idle':
+    'rounded-lg bg-white border border-[#E7DFD3] text-[#6B5E54] hover:text-[#1F1915] hover:bg-[#FAF7F2] font-semibold',
+  'step-accent':
+    'rounded-xl border border-[#F3D2BA] bg-white hover:bg-[#FFF3E8] hover:border-[#C84B24] text-[#C84B24] font-semibold',
   link:
     'rounded-lg text-[#C84B24] hover:underline font-semibold',
   soft:

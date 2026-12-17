@@ -130,3 +130,14 @@ test('validateMenuInput memvalidasi stok ayam hanya bila dikirim', async () => {
 
   assert.equal(validateMenuInput({ available: false }, { isPartial: true }).valid, true);
 });
+
+test('validateMenuInput mengizinkan menu ikan dori dan menolak jenis ikan lain', () => {
+  assert.equal(validateMenuInput({ name: 'Nasi Dori Katsu', category: 'Makanan', price: 15000 }).valid, true);
+  assert.equal(validateMenuInput({ name: 'Ikan Dori Fillet', category: 'Makanan', price: 18000 }).valid, true);
+
+  for (const invalidName of ['Ikan Lele Goreng', 'Nasi Nila Bakar', 'Ikan Bakar', 'Paket Dori & Gurame']) {
+    const res = validateMenuInput({ name: invalidName, category: 'Makanan', price: 15000 });
+    assert.equal(res.valid, false, `${invalidName} harus ditolak`);
+    assert.match(res.errors.name, /hanya tersedia ikan dori/i);
+  }
+});

@@ -87,6 +87,24 @@ export function setupOverlayListeners({
   };
 }
 
+/** Menutup overlay hanya bila mousedown dan click keduanya dimulai di area backdrop luar dialog. */
+export function useBackdropClose(onClose) {
+  const startedOnBackdropRef = useRef(false);
+
+  return {
+    onMouseDown(event) {
+      startedOnBackdropRef.current = event.target === event.currentTarget;
+    },
+    onClick(event) {
+      const startedOnBackdrop = startedOnBackdropRef.current;
+      startedOnBackdropRef.current = false;
+      if (event.target === event.currentTarget && startedOnBackdrop) {
+        onClose?.();
+      }
+    },
+  };
+}
+
 export function useOverlayDialog(isOpen, onClose, triggerRef, containerRef = null) {
   const onCloseRef = useRef(onClose);
 

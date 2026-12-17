@@ -32,7 +32,7 @@ test('buildCartKey/parseCartKey konsisten: menu biasa memakai id, menu kustomisa
   assert.deepEqual(parseCartKey('m5'), { menuId: 'm5', options: null });
 
   const a = buildCartKey('m1', { jenisNasi: 'putih', chickenPart: 'dada' });
-  const b = buildCartKey('m1', { chickenPart: 'dada', jenisNasi: 'putih' });
+  const b = buildCartKey('m1', { chickenPart: 'dada', jenisNasi: 'putih', nasiDicetak: 'ya' });
   assert.equal(a, b);
   assert.deepEqual(parseCartKey(a), {
     menuId: 'm1',

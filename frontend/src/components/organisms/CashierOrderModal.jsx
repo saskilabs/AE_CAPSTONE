@@ -42,7 +42,7 @@ export default function CashierOrderModal({
       title="Catat Pesanan Baru (Kasir)"
       triggerRef={triggerRef}
       onClose={onClose}
-      maxWidthClass="max-w-lg"
+      maxWidthClass="max-w-2xl"
       headerBorder={true}
     >
       <form onSubmit={onSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto" noValidate>
@@ -96,69 +96,83 @@ export default function CashierOrderModal({
 
         <div>
           <p className="text-xs font-semibold text-[#1F1915] mb-2">Pilih Menu *</p>
-          <div className="divide-y divide-[#F1EAE0] border border-[#E7DFD3] rounded-xl max-h-56 overflow-y-auto">
-            {menus.map((menu) => {
-              const chicken = isChickenMenu(menu);
-              const generalStock = isGeneralStockMenu(menu);
-              const selectedPart = partByMenu[menu.id] || CHICKEN_PARTS[0].value;
-              const lineKey = chicken
-                ? buildCartKey(menu.id, { chickenPart: selectedPart })
-                : menu.id;
-              const qty = draftCart[lineKey] || 0;
-              const remaining = chicken
-                ? Math.max(
-                    0,
-                    getPartStock(menu, selectedPart) - sumCartQtyForPart(draftCart, menu.id, selectedPart)
-                  )
-                : null;
-              const generalRemaining = generalStock ? Math.max(0, Number(menu.stokUmum) - qty) : null;
-              return (
-                <div
-                  key={menu.id}
-                  className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#1F1915] truncate">{menu.name}</p>
-                    <p className="text-xs text-[#6B5E54] tabular-nums">{formatRupiah(menu.price)}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {chicken && (
-                      <Select
-                        aria-label={`Bagian ayam untuk ${menu.name}`}
-                        value={selectedPart}
-                        fullWidth={false}
-                        onChange={(e) =>
-                          setPartByMenu((prev) => ({ ...prev, [menu.id]: e.target.value }))
-                        }
-                        className="text-xs"
-                      >
-                        {CHICKEN_PARTS.map((part) => (
-                          <option key={part.value} value={part.value}>
-                            {part.label} (sisa{' '}
-                            {Math.max(
-                              0,
-                              getPartStock(menu, part.value) -
-                                sumCartQtyForPart(draftCart, menu.id, part.value)
-                            )}
-                            )
-                          </option>
-                        ))}
-                      </Select>
+          <div className="divide-y divide-[#F1EAE0] border border-[#E7DFD3] rounded-xl max-h-72 overflow-y-auto bg-white">
+            {menus.length === 0 ? (
+              <p className="px-4 py-5 text-xs text-[#6B5E54] text-center">
+                Belum ada menu tersedia saat ini.
+              </p>
+            ) : (
+              menus.map((menu) => {
+                const chicken = isChickenMenu(menu);
+                const generalStock = isGeneralStockMenu(menu);
+                const selectedPart = partByMenu[menu.id] || CHICKEN_PARTS[0].value;
+                const lineKey = chicken
+                  ? buildCartKey(menu.id, { chickenPart: selectedPart })
+                  : menu.id;
+                const qty = draftCart[lineKey] || 0;
+                const remaining = chicken
+                  ? Math.max(
+                      0,
+                      getPartStock(menu, selectedPart) - sumCartQtyForPart(draftCart, menu.id, selectedPart)
+                    )
+                  : null;
+                const generalRemaining = generalStock ? Math.max(0, Number(menu.stokUmum) - qty) : null;
+                return (
+                  <div
+                    key={menu.id}
+                    className="px-3.5 py-3 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_12.5rem_auto] items-center gap-x-3 gap-y-2"
+                  >
+                    <div className={`min-w-0 ${chicken ? 'col-span-2 sm:col-span-1' : ''}`}>
+                      <p className="text-sm font-semibold text-[#1F1915] break-words leading-snug">
+                        {menu.name}
+                      </p>
+                      <p className="text-xs text-[#6B5E54] tabular-nums mt-0.5">
+                        {formatRupiah(menu.price)}
+                        {generalStock && ` • Sisa ${generalRemaining}`}
+                      </p>
+                    </div>
+                    {chicken ? (
+                      <div className="min-w-0 w-full sm:w-[12.5rem]">
+                        <Select
+                          aria-label={`Bagian ayam untuk ${menu.name}`}
+                          value={selectedPart}
+                          onChange={(e) =>
+                            setPartByMenu((prev) => ({ ...prev, [menu.id]: e.target.value }))
+                          }
+                          className="text-xs"
+                        >
+                          {CHICKEN_PARTS.map((part) => (
+                            <option key={part.value} value={part.value}>
+                              {part.label} (sisa{' '}
+                              {Math.max(
+                                0,
+                                getPartStock(menu, part.value) -
+                                  sumCartQtyForPart(draftCart, menu.id, part.value)
+                              )}
+                              )
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                    ) : (
+                      <div className="hidden sm:block" aria-hidden="true" />
                     )}
-                    <QuantityStepper
-                      itemName={menu.name}
-                      qty={qty}
-                      variant="plain"
-                      disableIncrement={
-                        (chicken && remaining <= 0) || (generalStock && generalRemaining <= 0)
-                      }
-                      onDecrement={() => onAdjustQty?.(lineKey, -1)}
-                      onIncrement={() => onAdjustQty?.(lineKey, 1)}
-                    />
+                    <div className="shrink-0 justify-self-end">
+                      <QuantityStepper
+                        itemName={menu.name}
+                        qty={qty}
+                        variant="plain"
+                        disableIncrement={
+                          (chicken && remaining <= 0) || (generalStock && generalRemaining <= 0)
+                        }
+                        onDecrement={() => onAdjustQty?.(lineKey, -1)}
+                        onIncrement={() => onAdjustQty?.(lineKey, 1)}
+                      />
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
           {fieldErrors.items && (
             <p className="text-xs text-rose-700 mt-1">{fieldErrors.items}</p>

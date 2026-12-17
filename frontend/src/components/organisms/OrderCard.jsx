@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ORDER_STATUS_OPTIONS } from '../../constants/domain.js';
 import { describeOrderOptions } from '../../utils/chicken.js';
 import { formatDateTime, formatRupiah } from '../../utils/format.js';
@@ -5,7 +6,7 @@ import Card from '../atoms/Card.jsx';
 import Select from '../atoms/Select.jsx';
 import StatusBadge from '../atoms/StatusBadge.jsx';
 
-export default function OrderCard({ order, onStatusChange }) {
+function OrderCard({ order, onStatusChange }) {
   return (
     <Card
       as="article"
@@ -64,3 +65,5 @@ export default function OrderCard({ order, onStatusChange }) {
     </Card>
   );
 }
+
+export default memo(OrderCard);

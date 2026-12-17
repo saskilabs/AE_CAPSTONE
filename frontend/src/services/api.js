@@ -3,6 +3,7 @@ import {
   getChickenPart,
   isChickenMenu,
   isGeneralStockMenu,
+  normalizeMenus,
   normalizeMenuStock,
   normalizeStockValue,
 } from '../utils/chicken.js';
@@ -29,6 +30,43 @@ export { STORAGE_KEYS };
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const USE_MOCK = !API_BASE_URL;
+
+/** Cache memori jangka pendek + deduplikasi request bersamaan khusus mode HTTP agar perpindahan tab instan. */
+function createHttpListCache(fetcher, ttlMs = 15_000) {
+  let cachedItems = null;
+  let cachedAt = 0;
+  let inflight = null;
+
+  return {
+    get() {
+      if (USE_MOCK || !cachedItems) return null;
+      return Date.now() - cachedAt < ttlMs ? cachedItems : null;
+    },
+    async load({ force = false } = {}) {
+      const fresh = !force ? this.get() : null;
+      if (fresh) return fresh;
+      if (!force && !USE_MOCK && inflight) return inflight;
+
+      const pending = fetcher().then((result) => {
+        if (!USE_MOCK && Array.isArray(result)) {
+          cachedItems = result;
+          cachedAt = Date.now();
+        }
+        return result;
+      });
+      if (!USE_MOCK) {
+        inflight = pending.finally(() => {
+          inflight = null;
+        });
+      }
+      return pending;
+    },
+    invalidate() {
+      cachedItems = null;
+      cachedAt = 0;
+    },
+  };
+}
 
 // Ambil dan normalisasi hanya field stok ayam yang dikirim (undefined = tidak diubah).
 function pickStockFields(source = {}) {
@@ -91,6 +129,15 @@ async function request(path, options = {}) {
     throw error;
   }
   return data;
+}
+
+function sanitizeOrderItem({ cartKey: _cartKey, ...item }) {
+  if (!item.options || typeof item.options !== 'object') return item;
+  const { nasiDicetak: _nasiDicetak, ...options } = item.options;
+  return {
+    ...item,
+    options: Object.keys(options).length ? options : undefined,
+  };
 }
 
 export const isMockMode = USE_MOCK;
@@ -193,16 +240,28 @@ export const authApi = {
 
   logout() {
     clearAllSessionStores();
+    menuCache.invalidate();
+    orderCache.invalidate();
   },
 };
 
+const menuCache = createHttpListCache(async () => {
+  const menus = await request('/menus');
+  return Array.isArray(menus) ? normalizeMenus(menus) : menus;
+});
+
+const orderCache = createHttpListCache(() => request('/orders'));
+
 export const menuApi = {
-  async list() {
+  getCachedList() {
+    return menuCache.get();
+  },
+
+  async list(options) {
     if (!USE_MOCK) {
-      const menus = await request('/menus');
-      return Array.isArray(menus) ? menus.map(normalizeMenuStock) : menus;
+      return menuCache.load(options);
     }
-    return loadStore(STORAGE_KEYS.MENUS, SEED_MENUS).map(normalizeMenuStock);
+    return normalizeMenus(loadStore(STORAGE_KEYS.MENUS, SEED_MENUS));
   },
 
   async create(payload) {
@@ -218,10 +277,12 @@ export const menuApi = {
     const stock = pickStockFields(payload);
 
     if (!USE_MOCK) {
-      return request('/menus', {
+      const created = await request('/menus', {
         method: 'POST',
         body: JSON.stringify({ ...payload, ...stock }),
       });
+      menuCache.invalidate();
+      return created;
     }
     const menus = loadStore(STORAGE_KEYS.MENUS, SEED_MENUS);
     const created = normalizeMenuStock({
@@ -249,7 +310,12 @@ export const menuApi = {
     const normalizedPatch = { ...patch, ...pickStockFields(patch) };
 
     if (!USE_MOCK) {
-      return request(`/menus/${id}`, { method: 'PUT', body: JSON.stringify(normalizedPatch) });
+      const updated = await request(`/menus/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(normalizedPatch),
+      });
+      menuCache.invalidate();
+      return updated;
     }
     const menus = loadStore(STORAGE_KEYS.MENUS, SEED_MENUS);
     const next = menus.map((m) =>
@@ -269,7 +335,9 @@ export const menuApi = {
 
   async remove(id) {
     if (!USE_MOCK) {
-      return request(`/menus/${id}`, { method: 'DELETE' });
+      const removed = await request(`/menus/${id}`, { method: 'DELETE' });
+      menuCache.invalidate();
+      return removed;
     }
     const menus = loadStore(STORAGE_KEYS.MENUS, SEED_MENUS);
     saveStore(
@@ -281,8 +349,12 @@ export const menuApi = {
 };
 
 export const orderApi = {
-  async list() {
-    if (!USE_MOCK) return request('/orders');
+  getCachedList() {
+    return orderCache.get();
+  },
+
+  async list(options) {
+    if (!USE_MOCK) return orderCache.load(options);
     const orders = loadStore(STORAGE_KEYS.ORDERS, SEED_ORDERS);
     return orders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   },
@@ -311,12 +383,12 @@ export const orderApi = {
     }
 
     // cartKey hanya dipakai di sisi UI untuk membedakan baris kustomisasi, tidak dikirim ke API.
-    const cleanItems = items.map(({ cartKey: _cartKey, ...item }) => item);
+    const cleanItems = items.map(sanitizeOrderItem);
     const { items: normalizedItems, totalItems, totalAmount } = calculateOrderTotals(cleanItems);
 
     if (!USE_MOCK) {
       // Backend wajib memvalidasi dan mengurangi stok ayam secara transaksional di POST /orders.
-      return request('/orders', {
+      const created = await request('/orders', {
         method: 'POST',
         body: JSON.stringify({
           customerName: customerName.trim(),
@@ -327,9 +399,12 @@ export const orderApi = {
           totalAmount,
         }),
       });
+      orderCache.invalidate();
+      menuCache.invalidate();
+      return created;
     }
 
-    const menus = loadStore(STORAGE_KEYS.MENUS, SEED_MENUS).map(normalizeMenuStock);
+    const menus = normalizeMenus(loadStore(STORAGE_KEYS.MENUS, SEED_MENUS));
     const requestedStock = new Map();
 
     // Periksa menu, status ketersediaan, dan bagian ayam untuk setiap item.
@@ -420,15 +495,18 @@ export const orderApi = {
 
   async aiDraft(text) {
     if (!USE_MOCK) {
-      return request('/orders/ai-draft', {
+      const draft = await request('/orders/ai-draft', {
         method: 'POST',
         body: JSON.stringify({ text }),
       });
+      return Array.isArray(draft?.items)
+        ? { ...draft, items: draft.items.map(sanitizeOrderItem) }
+        : draft;
     }
 
     const cleanText = String(text || '').trim();
     if (!cleanText) throw new Error('Teks pesanan wajib diisi.');
-    const menus = loadStore(STORAGE_KEYS.MENUS, SEED_MENUS);
+    const menus = normalizeMenus(loadStore(STORAGE_KEYS.MENUS, SEED_MENUS));
     const items = [];
     const lowerText = cleanText.toLowerCase();
     const aliases = {
@@ -459,8 +537,6 @@ export const orderApi = {
       }
       if (/daun jeruk|daun-jeruk/.test(lowerText)) options.jenisNasi = 'daun-jeruk';
       if (/nasi putih|putih semua/.test(lowerText)) options.jenisNasi = 'putih';
-      if (/ga\\s*dicetak|gadicetak|tidak dicetak|jangan dicetak/.test(lowerText)) options.nasiDicetak = 'tidak';
-      else if (/nasi dicetak|nasinya dicetak|dicetak semua/.test(lowerText)) options.nasiDicetak = 'ya';
       if (/tidak pakai timun|ga pakai timun/.test(lowerText)) options.timun = 'tidak';
       else if (/pakai timun/.test(lowerText)) options.timun = 'ya';
 
@@ -486,10 +562,13 @@ export const orderApi = {
 
   async aiCreate(text, { customerName = '', customerPhone = '', notes = '' } = {}) {
     if (!USE_MOCK) {
-      return request('/orders/ai-create', {
+      const created = await request('/orders/ai-create', {
         method: 'POST',
         body: JSON.stringify({ text, customerName, customerPhone, notes }),
       });
+      orderCache.invalidate();
+      menuCache.invalidate();
+      return created;
     }
     const draft = await orderApi.aiDraft(text);
     return orderApi.create({
@@ -502,10 +581,12 @@ export const orderApi = {
 
   async updateStatus(id, status) {
     if (!USE_MOCK) {
-      return request(`/orders/${id}/status`, {
+      const updated = await request(`/orders/${id}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       });
+      orderCache.invalidate();
+      return updated;
     }
     const orders = loadStore(STORAGE_KEYS.ORDERS, SEED_ORDERS);
     const next = orders.map((o) => (o.id === id ? { ...o, status } : o));
@@ -851,7 +932,7 @@ export const reportApi = {
       };
     }
     return {
-      summary: `Pada periode ${periodStart} s.d. ${periodEnd} tercatat ${metrics.validTransactions} transaksi valid dengan pendapatan bersih Rp${metrics.netRevenue.toLocaleString('id-ID')}.`,
+      summary: `Pada periode ${period.startDate} s.d. ${period.endDate} tercatat ${metrics.validTransactions} transaksi valid dengan pendapatan bersih Rp${metrics.netRevenue.toLocaleString('id-ID')}.`,
       recommendations: analytics.insights,
     };
   },

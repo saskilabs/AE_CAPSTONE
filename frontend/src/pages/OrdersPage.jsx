@@ -2,20 +2,28 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { ORDER_STATUS_FILTERS } from '../constants/domain.js';
 import { menuApi, orderApi } from '../services/api.js';
-import { buildCartKey } from '../hooks/useOrderDraft.js';
-import { Button } from '../components/atoms/index.js';
-import { EmptyState, FilterPillGroup, PageHeader } from '../components/molecules/index.js';
+import { buildCartKey, useOrderDraft } from '../hooks/useOrderDraft.js';
+import { AlertBanner, Button } from '../components/atoms/index.js';
+import { EmptyState, FilterPillGroup, LoadMoreFooter, PageHeader } from '../components/molecules/index.js';
 import { CashierOrderModal, OrderCard } from '../components/organisms/index.js';
-import { useOrderDraft } from '../hooks/useOrderDraft.js';
+
+export const VISIBLE_ORDERS_PAGE_SIZE = 20;
 
 export default function OrdersPage({
-  initialOrders = [],
-  initialMenus = [],
+  initialOrders = null,
+  initialMenus = null,
   initialModalOpen = false,
 } = {}) {
-  const [orders, setOrders] = useState(initialOrders);
-  const [menus, setMenus] = useState(() => initialMenus.filter((m) => m.available));
+  const initialCachedOrders = initialOrders ?? orderApi.getCachedList?.() ?? null;
+  const initialCachedMenus = initialMenus ?? menuApi.getCachedList?.() ?? null;
+
+  const [orders, setOrders] = useState(initialCachedOrders || []);
+  const [menus, setMenus] = useState(() => (initialCachedMenus || []).filter((m) => m.available));
+  const [loadingOrders, setLoadingOrders] = useState(initialCachedOrders === null);
+  const [loadError, setLoadError] = useState('');
+  const [statusError, setStatusError] = useState('');
   const [statusFilter, setStatusFilter] = useState('Semua');
+  const [visibleCount, setVisibleCount] = useState(VISIBLE_ORDERS_PAGE_SIZE);
   const [modalOpen, setModalOpen] = useState(initialModalOpen);
   const [aiText, setAiText] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
@@ -41,25 +49,89 @@ export default function OrdersPage({
 
   const closeModal = useCallback(() => setModalOpen(false), []);
 
-  async function refresh() {
-    const [orderList, menuList] = await Promise.all([orderApi.list(), menuApi.list()]);
-    setOrders(orderList);
-    setMenus(menuList.filter((m) => m.available));
-  }
+  const loadOrders = useCallback(async ({ showLoading = false } = {}) => {
+    if (showLoading) setLoadingOrders(true);
+    setLoadError('');
+    try {
+      const orderList = await orderApi.list({ force: true });
+      setOrders(orderList);
+    } catch (err) {
+      setLoadError(err.message || 'Daftar pesanan gagal dimuat.');
+    } finally {
+      if (showLoading) setLoadingOrders(false);
+    }
+  }, []);
+
+  const ensureMenusLoaded = useCallback(async ({ force = false } = {}) => {
+    try {
+      const menuList = await menuApi.list({ force });
+      setMenus(menuList.filter((m) => m.available));
+    } catch {
+      // Daftar menu akan dimuat ulang saat modal kasir dibuka.
+    }
+  }, []);
 
   useEffect(() => {
-    refresh();
-  }, []);
+    let active = true;
+    if (initialOrders === null) {
+      const hasCached = initialCachedOrders !== null;
+      if (!hasCached) setLoadingOrders(true);
+      orderApi
+        .list({ force: true })
+        .then((orderList) => {
+          if (active) setOrders(orderList);
+        })
+        .catch((err) => {
+          if (active && !hasCached) {
+            setLoadError(err.message || 'Daftar pesanan gagal dimuat.');
+          }
+        })
+        .finally(() => {
+          if (active) setLoadingOrders(false);
+        });
+    }
+    if (initialMenus === null && initialCachedMenus === null) {
+      menuApi
+        .list()
+        .then((menuList) => {
+          if (active) setMenus(menuList.filter((m) => m.available));
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [initialOrders, initialMenus]);
 
   const filteredOrders = useMemo(() => {
     if (statusFilter === 'Semua') return orders;
     return orders.filter((o) => o.status === statusFilter);
   }, [orders, statusFilter]);
 
-  async function handleStatusChange(orderId, nextStatus) {
-    await orderApi.updateStatus(orderId, nextStatus);
-    await refresh();
+  const visibleOrders = useMemo(
+    () => filteredOrders.slice(0, visibleCount),
+    [filteredOrders, visibleCount]
+  );
+
+  function handleSelectStatus(nextStatus) {
+    setStatusFilter(nextStatus);
+    setVisibleCount(VISIBLE_ORDERS_PAGE_SIZE);
   }
+
+  const handleStatusChange = useCallback(async (orderId, nextStatus) => {
+    setStatusError('');
+    let previousOrders = null;
+    setOrders((prev) => {
+      previousOrders = prev;
+      return prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o));
+    });
+    try {
+      await orderApi.updateStatus(orderId, nextStatus);
+    } catch (err) {
+      if (previousOrders) setOrders(previousOrders);
+      setStatusError(err.message || 'Gagal memperbarui status pesanan.');
+    }
+  }, []);
 
   async function handleAiDraft() {
     setAiLoading(true);
@@ -89,7 +161,8 @@ export default function OrdersPage({
       await orderApi.create({ customerName, notes, items: draftItems });
       setModalOpen(false);
       resetDraft();
-      await refresh();
+      await loadOrders({ showLoading: false });
+      void ensureMenusLoaded({ force: true });
     } catch (err) {
       if (err.errors) setFieldErrors(err.errors);
       setError(err.message);
@@ -108,6 +181,7 @@ export default function OrdersPage({
             onClick={() => {
               setError('');
               setFieldErrors({});
+              if (menus.length === 0) void ensureMenusLoaded();
               setModalOpen(true);
             }}
           >
@@ -120,22 +194,51 @@ export default function OrdersPage({
       <FilterPillGroup
         options={ORDER_STATUS_FILTERS}
         activeOption={statusFilter}
-        onSelect={setStatusFilter}
+        onSelect={handleSelectStatus}
       />
 
-      <div className="space-y-3">
-        {filteredOrders.length === 0 ? (
-          <EmptyState title="Belum ada pesanan dengan status ini." padding="lg" className="p-8" />
-        ) : (
-          filteredOrders.map((order) => (
-            <OrderCard
-              key={order.id}
-              order={order}
-              onStatusChange={handleStatusChange}
-            />
-          ))
-        )}
-      </div>
+      {statusError && <AlertBanner message={statusError} size="sm" />}
+
+      {loadingOrders ? (
+        <p role="status" className="text-sm text-[#6B5E54] py-4">
+          Memuat daftar pesanan...
+        </p>
+      ) : loadError && orders.length === 0 ? (
+        <AlertBanner size="sm">
+          <p>{loadError}</p>
+          <Button
+            variant="primary"
+            size="sm"
+            className="mt-3"
+            onClick={() => loadOrders({ showLoading: true })}
+          >
+            Coba Lagi
+          </Button>
+        </AlertBanner>
+      ) : (
+        <div className="space-y-3">
+          {filteredOrders.length === 0 ? (
+            <EmptyState title="Belum ada pesanan dengan status ini." padding="lg" className="p-8" />
+          ) : (
+            <>
+              {visibleOrders.map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  onStatusChange={handleStatusChange}
+                />
+              ))}
+              <LoadMoreFooter
+                shownCount={visibleOrders.length}
+                totalCount={filteredOrders.length}
+                itemLabel="pesanan"
+                onLoadMore={() => setVisibleCount((c) => c + VISIBLE_ORDERS_PAGE_SIZE)}
+                className="pt-2"
+              />
+            </>
+          )}
+        </div>
+      )}
 
       <CashierOrderModal
         open={modalOpen}

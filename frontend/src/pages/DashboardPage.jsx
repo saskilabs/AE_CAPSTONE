@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { Clock, ReceiptText, TrendingUp, Trophy } from 'lucide-react';
 import { isMockMode, reportApi } from '../services/api.js';
 import { formatRupiah } from '../utils/format.js';
-import Button from '../components/atoms/Button.jsx';
-import Card from '../components/atoms/Card.jsx';
+import { AlertBanner, Button, Card, Input } from '../components/atoms/index.js';
 import { MetricCard, PageHeader } from '../components/molecules/index.js';
 import {
   AiInsightSection,
@@ -272,10 +271,16 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
             <h2 className="mb-2 font-bold text-[#1F1915]">Coba pemahaman pertanyaan</h2>
             <p className="mb-3 text-xs text-[#6B5E54]">Masukkan contoh pertanyaan untuk melihat jenis bantuan yang akan dipilih asisten.</p>
             <form onSubmit={runIntentClassification} className="space-y-2">
-              <input aria-label="Teks untuk klasifikasi intent" className="w-full rounded-lg border border-[#E7DFD3] px-3 py-2 text-sm" value={intentText} onChange={(event) => setIntentText(event.target.value)} />
-              <Button type="submit" disabled={intentLoading || !intentText.trim()}>{intentLoading ? 'Memproses…' : 'Klasifikasikan'}</Button>
+              <Input
+                aria-label="Teks untuk klasifikasi intent"
+                value={intentText}
+                onChange={(event) => setIntentText(event.target.value)}
+              />
+              <Button type="submit" disabled={intentLoading || !intentText.trim()}>
+                {intentLoading ? 'Memproses...' : 'Klasifikasikan'}
+              </Button>
             </form>
-            {intentError && <p role="alert" className="mt-2 text-sm text-red-700">{intentError}</p>}
+            {intentError && <AlertBanner message={intentError} className="mt-2" />}
             {intentResult && (
               <div className="mt-3 text-sm text-[#1F1915]">
                 <p>
@@ -297,18 +302,41 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
             )}
           </Card>
           <Card as="section" padding="md">
-            <div className="mb-2 flex items-center justify-between"><h2 className="font-bold text-[#1F1915]">Riwayat hasil AI</h2><Button variant="link" size="inline" onClick={loadAiHistory}>Muat ulang</Button></div>
-            {!aiHistory.length ? <p className="text-sm text-[#6B5E54]">Belum ada riwayat hasil AI tersimpan.</p> : <ul className="space-y-2">{aiHistory.map((entry) => <li key={entry.id} className="border-t border-[#E7DFD3] pt-2 text-sm"><div className="flex justify-between gap-2"><strong>{aiHistoryLabel(entry.service)}</strong><span className="shrink-0 text-xs text-[#6B5E54]">{new Date(entry.createdAt).toLocaleString('id-ID')}</span></div><p className="line-clamp-2 text-xs text-[#6B5E54]">{aiHistoryPreview(entry)}</p></li>)}</ul>}
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="font-bold text-[#1F1915]">Riwayat hasil AI</h2>
+              <Button variant="link" size="inline" onClick={loadAiHistory}>
+                Muat ulang
+              </Button>
+            </div>
+            {!aiHistory.length ? (
+              <p className="text-sm text-[#6B5E54]">Belum ada riwayat hasil AI tersimpan.</p>
+            ) : (
+              <ul className="space-y-2">
+                {aiHistory.map((entry) => (
+                  <li key={entry.id} className="border-t border-[#E7DFD3] pt-2 text-sm">
+                    <div className="flex justify-between gap-2">
+                      <strong>{aiHistoryLabel(entry.service)}</strong>
+                      <span className="shrink-0 text-xs text-[#6B5E54]">
+                        {new Date(entry.createdAt).toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                    <p className="line-clamp-2 text-xs text-[#6B5E54]">{aiHistoryPreview(entry)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         </div>
         </>
       ) : loadingSummary ? (
         <p role="status" className="text-sm text-[#6B5E54]">Memuat ringkasan penjualan...</p>
       ) : !summary ? (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4">
-          <p className="text-sm text-red-900">{summaryError}</p>
-          <Button className="mt-3" onClick={loadSummary}>Coba Lagi</Button>
-        </div>
+        <AlertBanner size="sm">
+          <p>{summaryError}</p>
+          <Button variant="primary" size="sm" className="mt-3" onClick={loadSummary}>
+            Coba Lagi
+          </Button>
+        </AlertBanner>
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

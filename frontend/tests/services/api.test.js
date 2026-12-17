@@ -279,3 +279,51 @@ test('reportApi menyimpan dan memuat ulang pengaturan modal pada mock mode', asy
   const loaded = await reportApi.getFinanceReport();
   assert.equal(loaded.settings.initialCapital, 1000000);
 });
+
+test('menuApi.list bebas dari tahu, menyelaraskan deskripsi menu, dan orderApi mengabaikan opsi nasiDicetak', async () => {
+  const menus = await menuApi.list();
+  assert.equal(
+    menus.some((menu) => /\btahu\b/i.test(`${menu.name} ${menu.description}`)),
+    false
+  );
+
+  const tempe = menus.find((menu) => menu.id === 'm7');
+  assert.equal(tempe?.name, 'Tempe Goreng (4 pcs)');
+  assert.ok(tempe?.description.toLowerCase().includes('tempe goreng'));
+
+  const paket = menus.find((menu) => menu.id === 'm4');
+  assert.equal(paket?.description, 'Nasi Ayam Geprek, tempe goreng, dan Es Teh Manis.');
+
+  globalThis.localStorage.setItem(
+    STORAGE_KEYS.MENUS,
+    JSON.stringify([
+      {
+        id: 'm4',
+        name: 'Nasi Chicken Katsu',
+        category: 'Makanan',
+        price: 15000,
+        available: true,
+        description: 'Potongan tersedia: dada, paha atas, paha bawah, sayap. Ayam katsu',
+      },
+      {
+        id: 'm7',
+        name: 'Tahu & Tempe Goreng (4 pcs)',
+        category: 'Tambahan',
+        price: 6000,
+        available: true,
+        description: 'Lauk pendamping hangat dengan bumbu ketumbar.',
+      },
+    ])
+  );
+  const migrated = await menuApi.list();
+  assert.equal(migrated[0].description, 'Nasi hangat dengan chicken katsu goreng tepung.');
+  assert.equal(migrated[1].name, 'Tempe Goreng (4 pcs)');
+
+  globalThis.localStorage.removeItem(STORAGE_KEYS.MENUS);
+  const draft = await orderApi.aiDraft('Pesan 1 Nasi Ayam Geprek Original dada nasi dicetak');
+  assert.equal(draft.items[0].options?.nasiDicetak, undefined);
+
+  const insights = await reportApi.getAiInsights();
+  assert.ok(insights.summary.includes('periode'));
+  assert.ok(Array.isArray(insights.recommendations));
+});

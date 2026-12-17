@@ -1,5 +1,5 @@
 import { CHICKEN_PARTS, MENU_CATEGORIES } from '../constants/domain.js';
-import { isChickenMenu, isGeneralStockMenu } from './chicken.js';
+import { hasDisallowedFishName, isChickenMenu, isGeneralStockMenu } from './chicken.js';
 import { validateOrderItems } from './format.js';
 
 export const VALID_MENU_CATEGORIES = MENU_CATEGORIES;
@@ -102,6 +102,8 @@ export function validateMenuInput(payload = {}, { isPartial = false } = {}) {
       errors.name = isPartial ? 'Nama menu tidak boleh kosong.' : 'Nama menu wajib diisi.';
     } else if (cleanName.length < 3 || cleanName.length > 80) {
       errors.name = 'Nama menu harus antara 3 hingga 80 karakter.';
+    } else if (hasDisallowedFishName(cleanName)) {
+      errors.name = 'Untuk menu ikan, hanya tersedia ikan dori.';
     }
   }
 

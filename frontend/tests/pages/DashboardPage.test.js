@@ -125,6 +125,10 @@ test('DashboardAnalytics merender KPI, tren 7 hari, kontributor pendapatan, insi
     assert.ok(html.includes(text), `Dashboard analitik harus menampilkan ${text}`);
   }
   assert.equal((html.match(/role="listitem"/g) || []).length, 7);
+  assert.ok(html.includes('aria-label="Sumber analitik"'));
+  assert.ok(html.includes('border-b border-[#E7DFD3]'));
+  assert.ok(html.includes('border-[#C84B24] text-[#A93B19]'));
+  assert.equal(html.includes('rounded-full bg-[#1F1915] text-white'), false);
   assertAllSvgsHidden(html);
 });
 

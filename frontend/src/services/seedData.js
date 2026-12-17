@@ -13,7 +13,7 @@ export const SEED_MENUS = [
     category: 'Makanan',
     price: 15000,
     available: true,
-    description: 'Ayam crispy digeprek sambal bawang pedas, nasi hangat, lalapan.',
+    description: 'Nasi hangat dengan ayam crispy digeprek sambal bawang pedas dan lalapan.',
     ...SEED_CHICKEN_STOCK,
   },
   {
@@ -22,7 +22,7 @@ export const SEED_MENUS = [
     category: 'Makanan',
     price: 18000,
     available: true,
-    description: 'Ayam ungkep dibakar bumbu madu kecap manis, sambal terasi.',
+    description: 'Nasi hangat dengan ayam ungkep bakar bumbu madu kecap manis dan sambal terasi.',
     ...SEED_CHICKEN_STOCK,
   },
   {
@@ -31,7 +31,7 @@ export const SEED_MENUS = [
     category: 'Makanan',
     price: 16000,
     available: true,
-    description: 'Ayam goreng gurih dengan taburan kremesan renyah.',
+    description: 'Nasi hangat dengan ayam goreng gurih dan taburan kremesan renyah.',
     ...SEED_CHICKEN_STOCK,
   },
   {
@@ -40,7 +40,7 @@ export const SEED_MENUS = [
     category: 'Paket',
     price: 19000,
     available: true,
-    description: 'Nasi Ayam Geprek, tahu tempe goreng, dan Es Teh Manis.',
+    description: 'Nasi Ayam Geprek, tempe goreng, dan Es Teh Manis.',
     ...SEED_CHICKEN_STOCK,
   },
   {
@@ -57,15 +57,24 @@ export const SEED_MENUS = [
     category: 'Minuman',
     price: 7000,
     available: true,
-    description: 'Perasan jeruk asli tanpa sirup buatan.',
+    description: 'Perasan jeruk asli dengan es batu tanpa sirup buatan.',
   },
   {
     id: 'm7',
-    name: 'Tahu & Tempe Goreng (4 pcs)',
+    name: 'Tempe Goreng (4 pcs)',
     category: 'Tambahan',
     price: 6000,
     available: true,
-    description: 'Lauk pendamping hangat dengan bumbu ketumbar.',
+    description: 'Tempe goreng hangat dengan bumbu ketumbar (4 pcs).',
+  },
+  {
+    id: 'm8',
+    name: 'Nasi Dori Katsu',
+    category: 'Makanan',
+    price: 15000,
+    available: true,
+    description: 'Nasi hangat dengan ikan dori fillet katsu (bukan ayam).',
+    stokUmum: 20,
   },
 ];
 
@@ -127,7 +136,7 @@ export const SEED_ORDERS = [
     createdAt: daysAgoIso(0, 11, 45),
     items: [
       { menuId: 'm1', name: 'Nasi Ayam Geprek Original', price: 15000, qty: 2, subtotal: 30000 },
-      { menuId: 'm7', name: 'Tahu & Tempe Goreng (4 pcs)', price: 6000, qty: 1, subtotal: 6000 },
+      { menuId: 'm7', name: 'Tempe Goreng (4 pcs)', price: 6000, qty: 1, subtotal: 6000 },
     ],
     totalItems: 3,
     totalAmount: 36000,

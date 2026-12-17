@@ -26,7 +26,7 @@ import {
   StorefrontHeader,
 } from '../components/organisms/index.js';
 import { buildCartKey, useOrderDraft } from '../hooks/useOrderDraft.js';
-import { useOverlayDialog } from '../hooks/useOverlayDialog.js';
+import { useBackdropClose, useOverlayDialog } from '../hooks/useOverlayDialog.js';
 
 export function subscribeMediaQuery(
   query,
@@ -55,6 +55,7 @@ export async function submitCustomerOrder({
   setFieldErrors,
   setSubmitting,
   setLastOrder,
+  setShowTracker,
   setCart,
   setCustomerName,
   setCustomerPhone,
@@ -73,6 +74,7 @@ export async function submitCustomerOrder({
       items: cartItems,
     });
     setLastOrder(created);
+    setShowTracker?.(false);
     setCart({});
     setCustomerName('');
     setCustomerPhone?.('');
@@ -89,6 +91,19 @@ export async function submitCustomerOrder({
   } finally {
     setSubmitting(false);
   }
+}
+
+/** Determine whether the manual tracker card may be shown without colliding with the confirmation banner. */
+export function isTrackerVisible({ showTracker, lastOrder }) {
+  return Boolean(showTracker && !lastOrder);
+}
+
+/** Switch cleanly from an active confirmation banner into the tracker, or toggle the tracker when idle. */
+export function getNextTrackerToggleState({ showTracker, lastOrder }) {
+  if (lastOrder) {
+    return { showTracker: true, lastOrder: null };
+  }
+  return { showTracker: !showTracker, lastOrder: null };
 }
 
 function useMediaQuery(query) {
@@ -109,11 +124,11 @@ function useMediaQuery(query) {
 }
 
 export default function CustomerOrderPage({ onOpenLogin }) {
-  const [menus, setMenus] = useState([]);
+  const [menus, setMenus] = useState(() => menuApi.getCachedList?.() || []);
   const [topMenuNames, setTopMenuNames] = useState([]);
   const [category, setCategory] = useState('Semua');
   const [menuQuery, setMenuQuery] = useState('');
-  const [loadingMenus, setLoadingMenus] = useState(true);
+  const [loadingMenus, setLoadingMenus] = useState(() => !menuApi.getCachedList?.());
   const [menuLoadError, setMenuLoadError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [lastOrder, setLastOrder] = useState(null);
@@ -155,10 +170,10 @@ export default function CustomerOrderPage({ onOpenLogin }) {
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const summaryTriggerRef = useRef(null);
   const dialogRef = useRef(null);
-  const backdropMouseDownRef = useRef(false);
   const lastOrderBannerRef = useRef(null);
   const customizationTriggerRef = useRef(null);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
+  const sheetBackdropHandlers = useBackdropClose(closeSheet);
 
   useOverlayDialog(sheetOpen && !isDesktop, closeSheet, summaryTriggerRef, dialogRef);
 
@@ -176,15 +191,18 @@ export default function CustomerOrderPage({ onOpenLogin }) {
 
   useEffect(() => {
     let active = true;
-    setLoadingMenus(true);
+    const hasCachedMenus = Boolean(menuApi.getCachedList?.());
+    if (!hasCachedMenus) setLoadingMenus(true);
     setMenuLoadError('');
-    menuApi.list()
+    menuApi.list({ force: true })
       .then((menuList) => {
         if (!active) return;
         setMenus(menuList);
       })
       .catch((err) => {
-        if (active) setMenuLoadError(err.message || 'Daftar menu gagal dimuat.');
+        if (active && !hasCachedMenus) {
+          setMenuLoadError(err.message || 'Daftar menu gagal dimuat.');
+        }
       })
       .finally(() => {
         if (active) setLoadingMenus(false);
@@ -198,7 +216,29 @@ export default function CustomerOrderPage({ onOpenLogin }) {
           if (active) setTopMenuNames([]);
         });
     }
-    return () => {
+    const orderSummaryProps = {
+    cartItems,
+    totalItems,
+    totalAmount,
+    customerName,
+    customerPhone,
+    notes,
+    error,
+    fieldErrors,
+    submitting,
+    onCustomerNameChange: setCustomerName,
+    onCustomerPhoneChange: setCustomerPhone,
+    onNotesChange: setNotes,
+    aiText,
+    aiLoading,
+    aiAutoCreate: true,
+    onAiTextChange: setAiText,
+    onAiDraft: handleAiDraft,
+    onUpdateQty: updateQty,
+    onSubmit: handleSubmitOrder,
+  };
+
+  return () => {
       active = false;
     };
   }, []);
@@ -291,6 +331,7 @@ export default function CustomerOrderPage({ onOpenLogin }) {
       setFieldErrors,
       setSubmitting,
       setLastOrder,
+      setShowTracker,
       setCart,
       setCustomerName,
       setCustomerPhone,
@@ -310,6 +351,7 @@ export default function CustomerOrderPage({ onOpenLogin }) {
         notes,
       });
       setLastOrder(created);
+      setShowTracker(false);
       setAiText('');
       setSheetOpen(false);
       await refreshMenus();
@@ -341,16 +383,46 @@ export default function CustomerOrderPage({ onOpenLogin }) {
     }
   }
 
+  const trackerVisible = isTrackerVisible({ showTracker, lastOrder });
+
+  function handleToggleTracker() {
+    const next = getNextTrackerToggleState({ showTracker, lastOrder });
+    setShowTracker(next.showTracker);
+    setLastOrder(next.lastOrder);
+  }
+
+  const orderSummaryProps = {
+    cartItems,
+    totalItems,
+    totalAmount,
+    customerName,
+    customerPhone,
+    notes,
+    error,
+    fieldErrors,
+    submitting,
+    onCustomerNameChange: setCustomerName,
+    onCustomerPhoneChange: setCustomerPhone,
+    onNotesChange: setNotes,
+    aiText,
+    aiLoading,
+    aiAutoCreate: true,
+    onAiTextChange: setAiText,
+    onAiDraft: handleAiDraft,
+    onUpdateQty: updateQty,
+    onSubmit: handleSubmitOrder,
+  };
+
   return (
     <div className="min-h-screen bg-[#FAF7F2]">
       <StorefrontHeader
-        showTracker={showTracker}
-        onToggleTracker={() => setShowTracker((v) => !v)}
+        showTracker={trackerVisible}
+        onToggleTracker={handleToggleTracker}
         onOpenLogin={onOpenLogin}
       />
 
       <main className="max-w-6xl mx-auto px-3.5 sm:px-6 pt-6 sm:pt-8 pb-28 lg:pb-8">
-        {showTracker && (
+        {trackerVisible && (
           <OrderTrackerSection
             trackCode={trackCode}
             trackError={trackError}
@@ -447,28 +519,7 @@ export default function CustomerOrderPage({ onOpenLogin }) {
 
           {isDesktop && (
             <aside className="lg:col-span-4 lg:sticky lg:top-22">
-              <OrderSummaryPanel
-                cartItems={cartItems}
-                totalItems={totalItems}
-                totalAmount={totalAmount}
-                customerName={customerName}
-                customerPhone={customerPhone}
-                notes={notes}
-                error={error}
-                fieldErrors={fieldErrors}
-                submitting={submitting}
-                variant="sidebar"
-                onCustomerNameChange={setCustomerName}
-                onCustomerPhoneChange={setCustomerPhone}
-                onNotesChange={setNotes}
-                aiText={aiText}
-                aiLoading={aiLoading}
-                aiAutoCreate
-                onAiTextChange={setAiText}
-                onAiDraft={handleAiDraft}
-                onUpdateQty={updateQty}
-                onSubmit={handleSubmitOrder}
-              />
+              <OrderSummaryPanel {...orderSummaryProps} variant="sidebar" />
             </aside>
           )}
         </div>
@@ -500,16 +551,7 @@ export default function CustomerOrderPage({ onOpenLogin }) {
         <>
           <div
             aria-hidden="true"
-            onMouseDown={(e) => {
-              backdropMouseDownRef.current = e.target === e.currentTarget;
-            }}
-            onClick={(e) => {
-              const startedOnBackdrop = backdropMouseDownRef.current;
-              backdropMouseDownRef.current = false;
-              if (e.target === e.currentTarget && startedOnBackdrop) {
-                closeSheet();
-              }
-            }}
+            {...sheetBackdropHandlers}
             className="fixed inset-0 z-40 bg-black/40 cursor-pointer"
           />
           <div
@@ -521,29 +563,7 @@ export default function CustomerOrderPage({ onOpenLogin }) {
             aria-label="Pesanan Anda"
             className="fixed inset-x-0 bottom-0 z-50 w-full max-w-4xl mx-auto bg-white rounded-t-2xl border border-b-0 border-[#E7DFD3] max-h-[85dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
           >
-            <OrderSummaryPanel
-              cartItems={cartItems}
-              totalItems={totalItems}
-              totalAmount={totalAmount}
-              customerName={customerName}
-              customerPhone={customerPhone}
-              notes={notes}
-              error={error}
-              fieldErrors={fieldErrors}
-              submitting={submitting}
-              variant="sheet"
-              onCustomerNameChange={setCustomerName}
-              onCustomerPhoneChange={setCustomerPhone}
-              onNotesChange={setNotes}
-              aiText={aiText}
-              aiLoading={aiLoading}
-              aiAutoCreate
-              onAiTextChange={setAiText}
-              onAiDraft={handleAiDraft}
-              onUpdateQty={updateQty}
-              onSubmit={handleSubmitOrder}
-              onClose={closeSheet}
-            />
+            <OrderSummaryPanel {...orderSummaryProps} variant="sheet" onClose={closeSheet} />
           </div>
         </>
       )}

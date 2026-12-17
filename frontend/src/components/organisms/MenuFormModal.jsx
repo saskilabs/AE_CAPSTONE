@@ -1,5 +1,5 @@
 import { CHICKEN_PARTS } from '../../constants/domain.js';
-import { isChickenMenu, isGeneralStockMenu } from '../../utils/chicken.js';
+import { isChickenMenu, isDoriFishMenu, isGeneralStockMenu } from '../../utils/chicken.js';
 import AlertBanner from '../atoms/AlertBanner.jsx';
 import Button from '../atoms/Button.jsx';
 import Checkbox from '../atoms/Checkbox.jsx';
@@ -42,6 +42,9 @@ export default function MenuFormModal({
             onChange={(e) => onChangeForm({ ...form, name: e.target.value }, 'name')}
             placeholder="Contoh: Ayam Geprek Sambal Ijo"
           />
+          <p className="mt-1 text-xs text-[#6B5E54]">
+            Menu ikan hanya mendukung ikan dori (contoh: Nasi Dori Katsu).
+          </p>
         </FormField>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -124,7 +127,11 @@ export default function MenuFormModal({
         {isGeneralStockMenu(form) && (
           <fieldset className="rounded-xl border border-[#E7DFD3] bg-[#FAF7F2] p-4">
             <legend className="px-1 text-sm font-bold text-[#1F1915]">Pengaturan Stok Menu</legend>
-            <p className="mb-3 text-xs text-[#6B5E54]">Masukkan jumlah porsi atau unit yang tersedia.</p>
+            <p className="mb-3 text-xs text-[#6B5E54]">
+              {isDoriFishMenu(form)
+                ? 'Untuk ikan, hanya tersedia ikan dori. Masukkan jumlah porsi ikan dori yang tersedia.'
+                : 'Masukkan jumlah porsi atau unit yang tersedia.'}
+            </p>
             <FormField id="menu-stokUmum" label="Stok tersedia" error={fieldErrors.stokUmum}>
               <Input
                 id="menu-stokUmum"

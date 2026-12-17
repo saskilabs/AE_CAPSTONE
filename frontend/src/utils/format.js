@@ -1,27 +1,32 @@
+const NUMBER_FORMATTER = new Intl.NumberFormat('id-ID');
+const DATE_TIME_FORMATTER = new Intl.DateTimeFormat('id-ID', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('id-ID', {
+  day: '2-digit',
+  month: 'short',
+});
+
+export function formatNumber(value) {
+  return NUMBER_FORMATTER.format(Number(value) || 0);
+}
+
 export function formatRupiah(amount) {
-  const num = Number(amount) || 0;
-  return 'Rp' + num.toLocaleString('id-ID');
+  return 'Rp' + formatNumber(amount);
 }
 
 export function formatDateTime(isoString) {
   if (!isoString) return '-';
-  const date = new Date(isoString);
-  return new Intl.DateTimeFormat('id-ID', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
+  return DATE_TIME_FORMATTER.format(new Date(isoString));
 }
 
 export function formatShortDate(isoString) {
   if (!isoString) return '-';
-  const date = new Date(isoString);
-  return new Intl.DateTimeFormat('id-ID', {
-    day: '2-digit',
-    month: 'short',
-  }).format(date);
+  return SHORT_DATE_FORMATTER.format(new Date(isoString));
 }
 
 export function calculateOrderTotals(items) {

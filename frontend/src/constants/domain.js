@@ -27,14 +27,6 @@ export const ORDER_CUSTOMIZATION_GROUPS = [
     ],
   },
   {
-    key: 'nasiDicetak',
-    title: 'Nasi dicetak?',
-    options: [
-      { value: 'ya', label: 'Ya, dicetak' },
-      { value: 'tidak', label: 'Tidak dicetak' },
-    ],
-  },
-  {
     key: 'jenisNasi',
     title: 'Pilih jenis nasi',
     options: [
@@ -46,7 +38,6 @@ export const ORDER_CUSTOMIZATION_GROUPS = [
 
 export const DEFAULT_CUSTOMIZATION = {
   timun: 'ya',
-  nasiDicetak: 'tidak',
   jenisNasi: 'putih',
   chickenPart: 'dada',
 };

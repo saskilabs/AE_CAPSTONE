@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { X } from 'lucide-react';
-import { useOverlayDialog } from '../../hooks/useOverlayDialog.js';
+import { useBackdropClose, useOverlayDialog } from '../../hooks/useOverlayDialog.js';
 import Button from '../atoms/Button.jsx';
 
 export default function ModalDialog({
@@ -15,7 +15,7 @@ export default function ModalDialog({
 }) {
   const internalTriggerRef = useRef(null);
   const dialogRef = useRef(null);
-  const backdropMouseDownRef = useRef(false);
+  const backdropHandlers = useBackdropClose(onClose);
 
   useOverlayDialog(open, onClose, triggerRef || internalTriggerRef, dialogRef);
 
@@ -23,16 +23,7 @@ export default function ModalDialog({
 
   return (
     <div
-      onMouseDown={(e) => {
-        backdropMouseDownRef.current = e.target === e.currentTarget;
-      }}
-      onClick={(e) => {
-        const startedOnBackdrop = backdropMouseDownRef.current;
-        backdropMouseDownRef.current = false;
-        if (e.target === e.currentTarget && startedOnBackdrop) {
-          onClose?.();
-        }
-      }}
+      {...backdropHandlers}
       className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4 cursor-pointer"
     >
       <div

@@ -4,22 +4,40 @@ import { orderApi } from '../services/api.js';
 import { exportTransactionsCSV, formatRupiah } from '../utils/format.js';
 import { validateReportDateRange } from '../utils/validation.js';
 import { AlertBanner, Button } from '../components/atoms/index.js';
-import { MetricCard, PageHeader } from '../components/molecules/index.js';
+import { LoadMoreFooter, MetricCard, PageHeader } from '../components/molecules/index.js';
 import {
   FinanceSettingsPanel,
   ReportFilterBar,
   TransactionHistoryTable,
 } from '../components/organisms/index.js';
 
+export const VISIBLE_TRANSACTIONS_PAGE_SIZE = 25;
+
 export default function ReportsPage({ initialOrders = [], initialFinanceData = null } = {}) {
-  const [orders, setOrders] = useState(initialOrders);
+  const [orders, setOrders] = useState(() =>
+    initialOrders.length > 0 ? initialOrders : orderApi.getCachedList?.() || []
+  );
   const [statusFilter, setStatusFilter] = useState('Semua');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [visibleCount, setVisibleCount] = useState(VISIBLE_TRANSACTIONS_PAGE_SIZE);
 
   useEffect(() => {
-    orderApi.list().then(setOrders);
+    let active = true;
+    orderApi
+      .list({ force: true })
+      .then((list) => {
+        if (active) setOrders(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    setVisibleCount(VISIBLE_TRANSACTIONS_PAGE_SIZE);
+  }, [statusFilter, startDate, endDate]);
 
   const dateValidation = useMemo(
     () => validateReportDateRange({ startDate, endDate }),
@@ -82,7 +100,14 @@ export default function ReportsPage({ initialOrders = [], initialFinanceData = n
 
       <FinanceSettingsPanel initialData={initialFinanceData} />
 
-      <TransactionHistoryTable orders={filtered} />
+      <TransactionHistoryTable orders={filtered.slice(0, visibleCount)} />
+
+      <LoadMoreFooter
+        shownCount={Math.min(visibleCount, filtered.length)}
+        totalCount={filtered.length}
+        itemLabel="transaksi"
+        onLoadMore={() => setVisibleCount((c) => c + VISIBLE_TRANSACTIONS_PAGE_SIZE)}
+      />
     </div>
   );
 }

@@ -13,7 +13,7 @@ import { validateCustomerOrderInput } from '../utils/validation.js';
 // kustomisasi (bagian ayam, timun, jenis nasi, dst.). Bentuk `{ [kunci]: qty }` tetap sama
 // sehingga menu biasa dan applyCartQuantityDelta bekerja seperti sebelumnya.
 const CART_KEY_SEPARATOR = '|';
-const OPTION_KEY_ORDER = ['chickenPart', 'timun', 'nasiDicetak', 'jenisNasi'];
+const OPTION_KEY_ORDER = ['chickenPart', 'timun', 'jenisNasi'];
 
 export function buildCartKey(menuId, options = null) {
   const entries = OPTION_KEY_ORDER.filter((key) => options?.[key] !== undefined).map((key) => [

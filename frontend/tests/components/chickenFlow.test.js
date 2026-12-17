@@ -77,7 +77,7 @@ test('MenuCard menu ayam menampilkan sisa stok dan badge stok habis; menu non-ay
   assert.equal(drink.includes('Stok ayam'), false);
 });
 
-test('MenuCustomizationModal merender 4 grup opsi, menonaktifkan bagian stok 0, dan konfirmasi nonaktif bila bagian terpilih habis', () => {
+test('MenuCustomizationModal merender 3 grup opsi tanpa nasi dicetak, menonaktifkan bagian stok 0, dan konfirmasi nonaktif bila bagian terpilih habis', () => {
   const remainingByPart = { dada: 3, pahaBawah: 0, sayap: 2, pahaAtas: 0 };
   const html = renderToStaticMarkup(
     React.createElement(MenuCustomizationModal, {
@@ -92,10 +92,11 @@ test('MenuCustomizationModal merender 4 grup opsi, menonaktifkan bagian stok 0, 
   );
   assert.ok(html.includes('role="dialog"'));
   assert.ok(html.includes('aria-labelledby="customization-title"'));
-  for (const legend of ['1. Pilih bagian ayam', '2. Pakai timun?', '3. Nasi dicetak?', '4. Pilih jenis nasi']) {
+  for (const legend of ['1. Pilih bagian ayam', '2. Pakai timun?', '3. Pilih jenis nasi']) {
     assert.ok(html.includes(legend), legend);
   }
-  assert.equal((html.match(/type="radio"/g) || []).length, 4 + 2 + 2 + 2);
+  assert.equal(html.includes('Nasi dicetak'), false);
+  assert.equal((html.match(/type="radio"/g) || []).length, 4 + 2 + 2);
   assert.equal((html.match(/type="radio"[^>]*disabled/g) || []).length, 2);
   assert.ok(html.includes('3 potong tersedia'));
   assert.equal(html.includes('focus:outline-none'), false);
@@ -155,7 +156,7 @@ test('MenuCatalogTable menampilkan stok per bagian untuk menu ayam saja', () => 
 });
 
 test('OrderSummaryPanel menampilkan opsi kustomisasi dan membedakan label aksi per baris', () => {
-  const options = { chickenPart: 'sayap', timun: 'tidak', nasiDicetak: 'ya', jenisNasi: 'daun-jeruk' };
+  const options = { chickenPart: 'sayap', timun: 'tidak', jenisNasi: 'daun-jeruk' };
   const html = renderToStaticMarkup(
     React.createElement(OrderSummaryPanel, {
       cartItems: [
@@ -166,7 +167,8 @@ test('OrderSummaryPanel menampilkan opsi kustomisasi dan membedakan label aksi p
       totalAmount: 35000,
     })
   );
-  assert.ok(html.includes('Ayam sayap • Tanpa timun • Nasi dicetak • Nasi daun jeruk'));
+  assert.ok(html.includes('Ayam sayap • Tanpa timun • Nasi daun jeruk'));
+  assert.equal(html.includes('Nasi dicetak'), false);
   assert.ok(html.includes('aria-label="Tambah Nasi Ayam Geprek Original (Ayam sayap'));
   assert.ok(html.includes('aria-label="Tambah Es Teh Manis"'));
 });
